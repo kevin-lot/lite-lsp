@@ -147,7 +147,6 @@ class DartTypeTest : DartTestCase() {
         )
     }
 
-
     @Test
     fun `enum with an interface is still an Enum`() {
         assertEquals(

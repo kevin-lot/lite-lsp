@@ -2,6 +2,7 @@ package me.kevinlot.lite.typescript.resolve
 
 import com.intellij.psi.PsiElement
 import com.intellij.psi.tree.IElementType
+import com.intellij.psi.tree.TokenSet
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteType
 import me.kevinlot.lite.core.RecursionGuard
@@ -41,7 +42,8 @@ private val PROMISES = setOf("Promise", "PromiseLike")
 /** Just enough types to find members: declared, inferred from initializers, calls, `new`, `await`, callbacks. */
 sealed class TsType : LiteType<TsType> {
     companion object {
-        /** A union that names itself through its parts, and an object type whose property has its own type. */
+        /** A type can contain itself: as a part, as the type of its property, as its result, or as its promise. */
+        private val AWAIT_GUARD = RecursionGuard()
         private val MEMBER_GUARD = RecursionGuard(maxRuns = 1_000)
         private val STRUCTURE_GUARD = RecursionGuard(maxRuns = 1_000)
 
@@ -97,7 +99,7 @@ sealed class TsType : LiteType<TsType> {
 
     /** What `await` gives: the value of a `Promise`, or the type itself. */
     open fun awaited(): TsType {
-        return promised()?.awaited() ?: this
+        return AWAIT_GUARD.run(this) { promised()?.awaited() ?: this }
     }
 
     /** The same type, with what [given] has in the place of its type parameters. */
@@ -107,6 +109,11 @@ sealed class TsType : LiteType<TsType> {
 
     override fun elementType(): TsType? {
         return null
+    }
+
+    /** What `...rest` takes in `[a, b, ...rest]`: this type without its first [count] elements. */
+    open fun from(count: Int): TsType {
+        return this
     }
 
     override fun match(actual: TsType): TypeBindings<TsType> {
@@ -122,9 +129,10 @@ sealed class TsType : LiteType<TsType> {
 
     /** What [name] gives when a value of this type is its qualifier. */
     open fun property(name: String): TsType {
-        return members(name)
-            .firstOrNull()
-            ?.type
+        val types = members(name).map { it.type }
+        // the setter of a property can come before its getter
+        return types.firstOrNull { it.isKnown }
+            ?: types.firstOrNull()
             ?: indexed(name)
             ?: Unknown
     }
@@ -411,12 +419,16 @@ sealed class TsType : LiteType<TsType> {
                 TsCallKind.CALL
             }
             val other = actual.signature(kind) ?: return TypeBindings()
-            return parameters
-                .indices
-                .filter { other.parameters.getOrNull(it)?.typeNode != null }
-                .fold(
-                    result.match(other.result),
-                ) { found, index -> parameter(index).match(other.parameter(index)) + found }
+            return STRUCTURE_GUARD.run(
+                TypeBindings(),
+            ) {
+                parameters
+                    .indices
+                    .filter { other.parameters.getOrNull(it)?.typeNode != null }
+                    .fold(
+                        result.match(other.result),
+                    ) { found, index -> parameter(index).match(other.parameter(index)) + found }
+            }
         }
 
         override fun own(
@@ -455,6 +467,20 @@ sealed class TsType : LiteType<TsType> {
                 ?: Unknown
         }
 
+        /** The type of all the arguments from [index]: what a rest parameter at this place takes. */
+        fun parametersFrom(index: Int): TsType {
+            val (rests, items) = parameters.partition { it.isRest }
+            val rest = rests
+                .firstOrNull()
+                ?.let(::written)
+            if (rest != null && index >= items.size) return rest.from(index - items.size)
+            return Tuple(
+                sig,
+                items.drop(index).map(::written),
+                rest?.elementType(),
+            )
+        }
+
         private fun written(parameter: TsNamedDecl): TsType {
             return TsTypes.resolve(parameter.typeNode, bindings)
         }
@@ -482,6 +508,14 @@ sealed class TsType : LiteType<TsType> {
         private companion object {
             /** The properties of a literal that give the type of all of them. */
             const val SAMPLE = 8
+
+            val MEMBERS = TokenSet.orSet(
+                TsNamedDecl.MEMBERS,
+                TokenSet.create(
+                    E.PROPERTY_ASSIGNMENT,
+                    E.SHORTHAND_PROPERTY,
+                ),
+            )
         }
 
         override val size: Long = 1 + bindings.types.values.sumOf { it.size }
@@ -495,8 +529,8 @@ sealed class TsType : LiteType<TsType> {
             get() {
                 return node
                     .children
-                    .filterIsInstance<TsNamedDecl>()
-                    .mapNotNull { it.name }
+                    .filter { it.node.elementType in MEMBERS }
+                    .mapNotNull { (it as TsNamedDecl).name }
             }
 
         override fun at(key: String?): TsType {
@@ -540,8 +574,8 @@ sealed class TsType : LiteType<TsType> {
                                 .of(spread)
                                 .members(name)
                         }
-                        (child as? TsNamedDecl)?.name == name -> listOf(TsMember(child, bindings))
-                        else -> emptyList()
+                        child.node.elementType !in MEMBERS || (child as TsNamedDecl).name != name -> emptyList()
+                        else -> listOf(TsMember(child, bindings))
                     }
                 }
         }
@@ -685,11 +719,16 @@ sealed class TsType : LiteType<TsType> {
             return union(items + listOfNotNull(rest))
         }
 
+        override fun from(count: Int): TsType {
+            return copy(items = items.drop(count))
+        }
+
         override fun match(actual: TsType): TypeBindings<TsType> {
+            val others = (actual as? Tuple)?.rest ?: actual.at(items.size.toString())
             return items
                 .withIndex()
                 .fold(
-                    TypeBindings(),
+                    rest?.match(others) ?: TypeBindings(),
                 ) { found, (index, item) -> item.match(actual.at(index.toString())) + found }
         }
 
@@ -719,6 +758,10 @@ sealed class TsType : LiteType<TsType> {
 
         override fun elementType(): TsType {
             return union(parts.mapNotNull { it.elementType() })
+        }
+
+        override fun from(count: Int): TsType {
+            return union(parts.map { it.from(count) })
         }
 
         /** `T | T[]`: a part that tells more than `T` wins, as an array is a `T` too. */

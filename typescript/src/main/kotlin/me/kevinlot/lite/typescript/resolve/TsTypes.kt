@@ -30,6 +30,7 @@ object TsTypes {
     /** The elements of an array literal that give its type. */
     private const val SAMPLE = 8
 
+    private val ARRAYS = setOf("Array", "ReadonlyArray")
     private val CHAIN = LiteChain(::receiver)
     private val EXPANSION_GUARD = RecursionGuard(maxRuns = 1_000)
     private val GUARD = RecursionGuard()
@@ -198,7 +199,8 @@ object TsTypes {
         return when (holder.node.elementType) {
             E.ARRAY_PATTERN -> {
                 val index = before.count { it.isA(T.COMMA) }
-                if (isRest) ofPattern(holder) else ofPattern(holder).at(index.toString())
+                val array = ofPattern(holder)
+                if (isRest) array.from(index) else array.at(index.toString())
             }
             E.OBJECT_PATTERN -> {
                 val name = (pattern as? TsNamedDecl)
@@ -352,11 +354,11 @@ object TsTypes {
                 if (module.isKnown) global("Promise", e, listOf(module)) else module
             }
             E.INDEX_EXPRESSION -> firstOperand(e).at(keyOf(operands(e).getOrNull(1)))
-            E.LITERAL -> literal(e)
-            E.NEW_EXPRESSION -> created(e as TsElement)
             E.INSTANTIATION_EXPRESSION,
             E.NON_NULL_EXPRESSION,
             E.PAREN_EXPRESSION -> firstOperand(e)
+            E.LITERAL -> literal(e)
+            E.NEW_EXPRESSION -> created(e as TsElement)
             E.OBJECT_LITERAL -> TsType.Obj(e)
             E.REFERENCE -> reference(e as TsReferenceExpr)
             E.SUPER_EXPRESSION -> ofThis(e).supertypes().firstOrNull() ?: TsType.Unknown
@@ -377,7 +379,11 @@ object TsTypes {
             E.ARROW_FUNCTION,
             E.FUNCTION_DECLARATION,
             E.FUNCTION_EXPRESSION -> TsType.Function.of(d)
-            E.BINDING -> ofPattern(d)
+            E.BINDING -> {
+                ofPattern(d)
+                    .takeIf { it.isKnown }
+                    ?: of((d as TsElement).initializer)
+            }
             E.ENUM_MEMBER,
             E.METHOD,
             E.PROPERTY,
@@ -638,7 +644,7 @@ object TsTypes {
                 items = source.items.map(::value),
                 rest = source.rest?.let(::value),
             )
-            source is TsType.Cls && source.name != "String" && element != null && element.isKnown ->
+            source is TsType.Cls && source.name in ARRAYS && element != null ->
                 global("Array", node, listOf(value(element)))
             else -> source
         }
@@ -733,11 +739,11 @@ object TsTypes {
         val index = function
             .parameters
             .indexOf(p)
-        return TsCalls
+        val signature = TsCalls
             .expected(function)
             .signature(TsCallKind.CALL)
-            ?.parameter(index)
-            ?: TsType.Unknown
+            ?: return TsType.Unknown
+        return if (p.isRest) signature.parametersFrom(index) else signature.parameter(index)
     }
 
     /** The expression whose type [e] needs first: `a` for `a.b`, `a()`, `a[0]`, `a!` and `(a)`. */

@@ -3,8 +3,8 @@ package me.kevinlot.lite.python
 import com.intellij.psi.PsiElement
 import me.kevinlot.lite.core.FilePath
 import me.kevinlot.lite.core.LibraryRoot
-import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.LongChain
+import me.kevinlot.lite.core.ProjectRoot
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.targetsAt
 import me.kevinlot.lite.python.psi.PyFunction

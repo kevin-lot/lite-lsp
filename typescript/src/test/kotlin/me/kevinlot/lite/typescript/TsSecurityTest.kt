@@ -129,6 +129,20 @@ class TsSecurityTest : BasePlatformTestCase() {
 
     /** A `workspaces` pattern must not make the packages of another project library roots. */
     @Test
+    fun `a type that contains itself ends`() {
+        listOf(
+            "interface Promise<T> {} interface P extends Promise<P> {} let p: P; async function f() { (await p).b; }",
+            "type F<T> = () => F<T>; declare function f<T>(x: F<T>): T; let g: F<number>; f(g).b;",
+            "type F<T> = (x: F<T>) => void; declare function f<T>(x: F<T>): T; let g: F<number>; f(g).b;",
+            "interface F<T> { (): F<T>; a: F<T> } declare function f<T>(x: F<T>): T; let g: { (): typeof g }; "
+            + "f(g).b;",
+        ).forEach { code ->
+            val file = myFixture.configureByText("a.ts", code)
+            assertNotEmpty(LiteCorpus.targets("a.ts", file))
+        }
+    }
+
+    @Test
     fun `a workspace never leaves the project`() {
         val base = FileUtil.createTempDirectory("lite", null)
         val other = File(base, "other/app")
@@ -177,6 +191,23 @@ class TsSecurityTest : BasePlatformTestCase() {
                 written,
                 TsModules.resolve(file, ModuleSpecifier(written)),
             )
+        }
+    }
+
+    @Test
+    fun `deep code does not fill the stack`() {
+        listOf(
+            "id(" to ")",
+            "[" to "]",
+            "{ a: " to " }",
+            "x => " to "",
+            "id(x => " to ")",
+        ).forEach { (open, close) ->
+            val file = myFixture.configureByText(
+                "a.ts",
+                "declare function id<T>(x: T): T;\nlet a: any = ${open.repeat(3_000)}x => x.b${close.repeat(3_000)};",
+            )
+            assertNotEmpty(LiteCorpus.targets("a.ts", file))
         }
     }
 

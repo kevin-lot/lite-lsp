@@ -193,6 +193,17 @@ class TsTypeTest : TsTestCase() {
     }
 
     @Test
+    fun `a constant tuple`() {
+        typed(
+            """
+                class A { <def>m() {} }
+                const t = [1, new A()] as const;
+                t.find(x => true).<ref>m();
+            """,
+        )
+    }
+
+    @Test
     fun `a constructor that the superclass has`() {
         typed(
             """
@@ -217,6 +228,27 @@ class TsTypeTest : TsTestCase() {
     }
 
     @Test
+    fun `a default value in a pattern`() {
+        typed(
+            """
+                class A { <def>m() {} }
+                function f({ a = new A() }) { a.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `a getter after its setter`() {
+        typed(
+            """
+                class A { <def>m() {} }
+                class C { set a(v) {} get a(): A { return new A(); } }
+                new C().a.<ref>m();
+            """,
+        )
+    }
+
+    @Test
     fun `a getter without a type`() {
         typed(
             """
@@ -234,6 +266,18 @@ class TsTypeTest : TsTestCase() {
                 class A { <def>m() {} }
                 const o = { a: new A() } satisfies object;
                 o.a.<ref>m();
+            """,
+        )
+    }
+
+    @Test
+    fun `a mapped type of a set`() {
+        typed(
+            """
+                type Locked<T> = { readonly [P in keyof T]: T[P] };
+                interface Set<T> { <def>has(x: T): boolean }
+                declare const s: Locked<Set<number>>;
+                s.<ref>has(1);
             """,
         )
     }
@@ -325,6 +369,29 @@ class TsTypeTest : TsTestCase() {
                 class A { <def>m() {} }
                 declare function f(g: (...xs: A[]) => void): void;
                 f(x => x.<ref>m());
+            """,
+        )
+    }
+
+    @Test
+    fun `a rest parameter of a callback`() {
+        typed(
+            """
+                class A { <def>m() {} }
+                declare function f(g: (...xs: A[]) => void): void;
+                f((...xs) => xs.find(x => true).<ref>m());
+            """,
+        )
+    }
+
+    @Test
+    fun `a rest parameter of a callback with other parameters`() {
+        typed(
+            """
+                class B { m() {} }
+                class A { <def>m() {} }
+                declare function f(g: (a: number, b: B, c: A) => void): void;
+                f((a, ...xs) => xs[1].<ref>m());
             """,
         )
     }
@@ -428,6 +495,18 @@ class TsTypeTest : TsTestCase() {
                 class A { <def>m() {} }
                 declare const xs: A[];
                 xs.filter(x => true).find(x => true).<ref>m();
+            """,
+        )
+    }
+
+    @Test
+    fun `a type argument from the rest of a tuple`() {
+        typed(
+            """
+                class A { <def>m() {} }
+                declare function f<T>(x: [number, ...T[]]): T;
+                declare const t: [number, ...A[]];
+                f(t).<ref>m();
             """,
         )
     }
@@ -544,6 +623,24 @@ class TsTypeTest : TsTestCase() {
                 interface F { new(): number; new <T>(x?: T): T; }
                 declare const F: F;
                 new F<A>().<ref>m();
+            """,
+        )
+    }
+
+    @Test
+    fun `the key of a mapped type is no member`() {
+        unresolved("type R<T> = { [K in string]: T };\ndeclare const o: R<number>;\no.<ref>K;")
+    }
+
+    @Test
+    fun `the rest of a tuple pattern`() {
+        typed(
+            """
+                class B { m() {} }
+                class A { <def>m() {} }
+                declare const t: [B, A];
+                const [b, ...r] = t;
+                r[0].<ref>m();
             """,
         )
     }
