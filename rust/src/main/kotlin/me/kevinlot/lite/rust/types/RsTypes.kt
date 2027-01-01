@@ -668,15 +668,19 @@ object RsTypes {
             )
             E.TRAIT_ITEM -> trait(path, given)?.let { RsType.Traits(listOf(it)) } ?: RsType.Unknown
             E.TYPE_ALIAS -> {
+                val parameters = parameters(target)
                 val arguments = TypeBindings.of(
-                    parameters(target),
+                    parameters,
                     arguments(target, path, given),
                 )
                 ALIAS_GUARD.run(
                     RsType.Unknown,
                 ) { writtenIn(
                     target,
-                    RsCalls.closed(parameters(target), arguments),
+                    RsCalls.closed(
+                        parameters,
+                        filled(parameters, arguments),
+                    ),
                 ) }
             }
             E.TYPE_PARAMETER -> given[target] ?: RsType.Param(target)

@@ -799,6 +799,18 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `an alias with a default`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                type R<T, E = A> = Result<T, E>;
+                fn main() { let r: R<u8> = x; if let Err(a) = r { a.<ref>m(); } }
+            """,
+        )
+    }
+
+    @Test
     fun `an alias with arguments`() {
         typed(
             """
