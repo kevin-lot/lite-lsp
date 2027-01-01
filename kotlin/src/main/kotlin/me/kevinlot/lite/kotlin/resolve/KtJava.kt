@@ -21,6 +21,8 @@ import me.kevinlot.lite.kotlin.psi.KtNames
 
 /** Bridge to Java PSI: JDK, project Java sources and library jars. */
 object KtJava {
+    private val ANY_MEMBERS = setOf("equals", "hashCode", "toString")
+
     /** Kotlin built-in types that the JVM represents with a Java class. */
     private val BUILTINS = mapOf(
         "Int" to "java.lang.Integer",
@@ -183,6 +185,7 @@ object KtJava {
             .parameterList
             .parameters
             .firstOrNull()
+            ?.takeIf { method.hasModifierProperty(PsiModifier.STATIC) }
             ?.takeIf { it.name.startsWith("\$this") || it.name == "\$receiver" }
     }
 
@@ -219,6 +222,19 @@ object KtJava {
                     .getInstance(e.project)
                     .findDirectory(it)
             }
+    }
+
+    /** [members], without what Kotlin does not show of `java.lang.Object`: `notify`, `wait`, `clone`. */
+    fun inheritedMembers(
+        cls: PsiClass,
+        name: String,
+        call: Boolean,
+    ): List<PsiElement> {
+        return members(cls, name, call).filter { name in ANY_MEMBERS || !isObject((it as? PsiMember)?.containingClass) }
+    }
+
+    fun isObject(cls: PsiClass?): Boolean {
+        return cls?.qualifiedName == "java.lang.Object"
     }
 
     /**

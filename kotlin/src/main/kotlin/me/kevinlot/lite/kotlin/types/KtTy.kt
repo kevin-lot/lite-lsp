@@ -110,7 +110,7 @@ sealed class KtTy : LiteType<KtTy> {
         /** No class writes `Any` as its supertype. */
         private val isAny: Boolean
             get() {
-                return (decl as? PsiClass)?.qualifiedName == "java.lang.Object"
+                return KtJava.isObject(decl as? PsiClass)
             }
 
         /** What a loop gives on a collection, a sequence or a map, in Kotlin and in Java. */

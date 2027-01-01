@@ -306,6 +306,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `explicit java object keeps its monitor methods`() {
+        java(
+            "fun f(x: Any) = (x as java.lang.Object).<ref>notify()",
+            "java.lang.Object.notify",
+        )
+    }
+
+    @Test
     fun `extension function`() {
         one("class A fun A.<def>ext() {} fun f(a: A) = a.<ref>ext()")
     }
@@ -439,6 +447,26 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
                 "src/app/Main.kt",
                 "package app\nfun f() = lib.Tools.<ref>run()",
             ),
+        )
+    }
+
+    @Test
+    fun `function of the file named as a method of the java object`() {
+        onlyInEach(
+            "fun <def>notify(a: Int) {}",
+            "class A { fun f() = <ref>notify(1) }",
+            "object A { fun f() = <ref>notify(1) }",
+            "class A : java.util.ArrayList<Int>() { fun f() = <ref>notify(1) }",
+            "enum class A { B; fun f() = <ref>notify(1) }",
+        )
+    }
+
+    @Test
+    fun `function of the file named as an extension of the library`() {
+        if (attachStdlib()) onlyInEach(
+            "fun <def>run(a: Int) {}",
+            "class A { fun f() = <ref>run(1) }",
+            "object A { fun f() = <ref>run(1) }",
         )
     }
 
@@ -1647,6 +1675,19 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     /** Like [one], and the reference has no other target. */
     private fun only(code: String) {
         MarkedResolve(myFixture, single = true).check(TestFile("src/main.kt", code))
+    }
+
+    /** Like [only], for [declaration] with each one of [uses] in a file of its own. */
+    private fun onlyInEach(
+        declaration: String,
+        vararg uses: String,
+    ) {
+        uses.forEachIndexed { i, use ->
+            MarkedResolve(myFixture, single = true).check(TestFile(
+                "src/main$i.kt",
+                "$declaration\n$use",
+            ))
+        }
     }
 
     private fun unresolved(code: String) {

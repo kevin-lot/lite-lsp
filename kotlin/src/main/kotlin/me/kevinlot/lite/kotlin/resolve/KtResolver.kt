@@ -86,7 +86,7 @@ object KtResolver {
 
     /**
      * Scopes from [place] outward: block locals, lambda parameters, receivers, `for`/`catch`/`when` variables,
-     * parameters, members. Then the file: top level, imports, same package, default imports.
+     * parameters, members. Then the file: top level, imports, same package. Then the library.
      */
     fun lexical(
         name: String,
@@ -96,17 +96,25 @@ object KtResolver {
     ): List<PsiElement> {
         var prev: PsiElement = place
         var cur: PsiElement? = place.parent
+        var libraryExtensions: List<PsiElement> = emptyList()
         while (cur != null) {
             val found: List<PsiElement> = when {
-                cur is KtFile -> return fileScope(cur, name, call, typeOnly, place)
+                cur is KtFile -> {
+                    return fileScope(cur, name, call, typeOnly, place)
+                        .ifEmpty { libraryExtensions }
+                        .ifEmpty { defaultImports(name, call, typeOnly, place) }
+                }
                 typeOnly -> typeScope(cur, prev, name)
                 else -> valueScope(cur, prev, name, call, place)
             }
-            if (found.isNotEmpty()) return found
+            // `run` of the file wins over the one that the library has for the `this` around
+            val isLibrary = found.all { it is PsiMethod && KtJava.extensionReceiver(it) != null }
+            if (!isLibrary) return found
+            libraryExtensions = libraryExtensions.ifEmpty { found }
             prev = cur
             cur = cur.parent
         }
-        return emptyList()
+        return libraryExtensions
     }
 
     /** Members reachable through a namespace (no instance needed). */
@@ -340,7 +348,7 @@ object KtResolver {
         val implicit = if ((decl as? KtClass)?.isEnum == true) "java.lang.Enum" else "java.lang.Object"
         KtJava
             .findClass(place, QualifiedName(implicit))
-            ?.let { out += KtJava.members(it, name, call) }
+            ?.let { out += KtJava.inheritedMembers(it, name, call) }
     }
 
     private fun companionMembers(
@@ -510,7 +518,7 @@ object KtResolver {
         KtJava
             .findClass(place, fq)
             ?.let { return listOf(it) }
-        imports
+        return imports
             .star
             .flatMap { fq ->
                 KtJava
@@ -524,9 +532,6 @@ object KtResolver {
                     )
             }
             .filter { ok(it) || it is PsiMethod }
-            .takeIf { it.isNotEmpty() }
-            ?.let { return it }
-        return defaultImports(name, call, typeOnly, place)
     }
 
     /**
@@ -746,7 +751,14 @@ object KtResolver {
             is KtObjectDeclaration -> declarationsIn(decl.body, name, call)
             // what its class gives is not known
             is PsiTypeParameter -> emptyList()
-            is PsiClass -> KtJava.members(decl, name, call)
+            is PsiClass -> {
+                // `(x as java.lang.Object).notify()`
+                if (KtJava.isObject(decl)) {
+                    KtJava.members(decl, name, call)
+                } else {
+                    KtJava.inheritedMembers(decl, name, call)
+                }
+            }
             else -> emptyList()
         }
     }
