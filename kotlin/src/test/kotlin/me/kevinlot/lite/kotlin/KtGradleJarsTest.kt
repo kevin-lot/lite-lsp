@@ -20,6 +20,26 @@ class KtGradleJarsTest : BasePlatformTestCase() {
     private val base by lazy { FileUtil.createTempDirectory("lite", null) }
 
     @Test
+    fun `a build that writes its IntelliJ loads its scripts again`() {
+        val inside = EnvironmentKey("/w/app/build.gradle.kts")
+        val outside = EnvironmentKey("/web/build.gradle.kts")
+        assertTrue("platform-path.txt" in GradleManifests().lockFiles)
+        for ((path, expected) in mapOf(
+            "/w/.intellijPlatform/localPlatformArtifacts/IU-1/platform-path.txt" to listOf(inside),
+            "/w/platform-path.txt" to emptyList(),
+        )) {
+            assertEquals(
+                expected,
+                methodOf(GradleProjects::class.java, "staleKeys").invoke(
+                    GradleProjects.getInstance(project),
+                    listOf(FilePath(path)),
+                    setOf(inside, outside),
+                ),
+            )
+        }
+    }
+
+    @Test
     fun `a catalog library with a rich version`() {
         library("a = { module = \"org.x:a\", version = { strictly = \"1\" } }")
         library("a = { module = \"org.x:a\", version = { strictly = \"[1, 2[\", prefer = \"1\" } }")
@@ -130,6 +150,55 @@ class KtGradleJarsTest : BasePlatformTestCase() {
                 "dependencies { implementation(\"org.x:a:1\") }\n",
             ),
         )
+    }
+
+    @Test
+    fun `a plugin project has the IntelliJ of its last build`() {
+        platform("old", listOf("old"), lastBuild = 1_000)
+        platform("new", listOf("new"), lastBuild = 2_000)
+        assertEquals(
+            listOf("new.jar"),
+            jars("plugin/build.gradle.kts"),
+        )
+        // the cache of Gradle was cleaned
+        File(base, "ide-new").deleteRecursively()
+        assertEquals(
+            listOf("old.jar"),
+            jars("plugin/build.gradle.kts"),
+        )
+    }
+
+    @Test
+    fun `a plugin project has the jars of its IntelliJ`() {
+        platform("new")
+        assertEquals(
+            listOf("core.jar", "psi.jar"),
+            jars("plugin/app/build.gradle.kts"),
+        )
+    }
+
+    @Test
+    fun `a project in a plugin project does not have its IntelliJ`() {
+        platform("new")
+        val sample = File(base, "plugin/sample")
+        sample.mkdirs()
+        File(sample, "settings.gradle.kts").writeText("")
+        assertEmpty(jars("plugin/sample/build.gradle.kts"))
+    }
+
+    @Test
+    fun `a record names no folder that is not an IntelliJ and no jar out of it`() {
+        File(base, "secret.jar").writeText("")
+        platform(
+            "new",
+            listOf("core", "../../../../secret"),
+        )
+        assertEquals(
+            listOf("core.jar"),
+            jars("plugin/build.gradle.kts"),
+        )
+        File(base, "ide-new/product-info.json").delete()
+        assertEmpty(jars("plugin/build.gradle.kts"))
     }
 
     @Test
@@ -251,5 +320,35 @@ class KtGradleJarsTest : BasePlatformTestCase() {
             listOf("a-1.jar"),
             jars("build.gradle.kts"),
         )
+    }
+
+    /** Puts an IntelliJ and its record in the project `plugin`. */
+    private fun platform(
+        name: String,
+        jars: List<String> = listOf("core", "psi"),
+        lastBuild: Long = 1_000,
+    ) {
+        val home = File(base, "ide-$name")
+        val record = File(
+            base,
+            "plugin/.intellijPlatform/localPlatformArtifacts/$name",
+        )
+        File(home, "plugins/java/lib").mkdirs()
+        record.mkdirs()
+        File(home, "product-info.json").writeText("{}")
+        File(base, "plugin/settings.gradle.kts").writeText("")
+        val artifacts = jars.joinToString(
+            "\n",
+        ) {
+            File(home, "plugins/java/lib/$it.jar").writeText("")
+            "<artifact name=\"$it\" ext=\"jar\" conf=\"default\" url=\"plugins/java/lib\" />"
+        }
+        File(record, "bundledPlugin-$name.xml").writeText(
+            "$artifacts\n<artifact name=\"/ide\" ext=\"directory\" conf=\"default\" />\n"
+            + "<artifact name=\"gone\" ext=\"jar\" conf=\"default\" url=\"lib\" />\n",
+        )
+        val path = File(record, "platform-path.txt")
+        path.writeText(home.path)
+        assertTrue(path.setLastModified(lastBuild))
     }
 }

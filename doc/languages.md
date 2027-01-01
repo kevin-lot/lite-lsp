@@ -107,6 +107,10 @@ Try every entry in [`playground/`](../playground/README.md).
   file's `build.gradle(.kts)` (+ `gradle/libs.versions.toml`, beside it or above it) → declared coordinates,
   `kotlin("x")` and their POM dependencies. Without a build script (or a declared Kotlin version) the newest cached
   `kotlin-stdlib` is used, read from its compiled facade classes (`CollectionsKt`, `StandardKt__StandardKt`…).
+  An IntelliJ plugin project also has the classes of its IntelliJ and of the bundled plugins that it uses: Lite finds
+  them in `.intellijPlatform/`, where the IntelliJ Platform Gradle Plugin lists them. The Gradle plugin of the IDE is not
+  necessary. After a clone, a clean of the Gradle cache or a change of the IntelliJ version, run a build
+  (`./gradlew buildPlugin`).
   A rich version of the catalog gives its `prefer`, else its `strictly`, else its `require`. A range alone has no jar.
 - **Overloads**: chosen by argument count, then by argument types (positional and named, `vararg`, Java primitives as
   their boxes, an integer literal also fits `Long`): the most specific parameter wins, and unknown types keep every

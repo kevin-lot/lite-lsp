@@ -1,0 +1,83 @@
+package me.kevinlot.lite.kotlin.gradle
+
+import java.io.File
+import me.kevinlot.lite.core.FilePath
+import me.kevinlot.lite.core.LiteFiles
+import me.kevinlot.lite.core.Outcome
+
+/**
+ * The IntelliJ at [home] that a plugin project compiles against. Its Gradle plugin lists the jars of the build in
+ * [record], because this IntelliJ has no coordinates in the script.
+ */
+class IntellijPlatform private constructor(
+    private val home: File,
+    private val record: File,
+) {
+    companion object {
+        /** The file that gives the folder of an IntelliJ. Each build writes it again. */
+        const val PATH_FILE = "platform-path.txt"
+
+        private const val RECORDS = ".intellijPlatform/localPlatformArtifacts"
+        private val ARTIFACT = Regex("""<artifact\s([^>]*)>""")
+        private val ATTRIBUTE = Regex("""(\w+)="([^"]*)"""")
+        private val SETTINGS = listOf("settings.gradle.kts", "settings.gradle")
+
+        /** The root of the build that wrote the [PATH_FILE] at [path], or null when it is not in a record. */
+        fun buildOf(path: FilePath): FilePath? {
+            if (path.name != PATH_FILE || "/$RECORDS/" !in path.value) return null
+            return FilePath(path.value.substringBeforeLast("/$RECORDS/"))
+        }
+
+        /** The IntelliJ of the last build of the project of [script], or null when it is not a plugin project. */
+        fun of(script: File): IntellijPlatform? {
+            val build = generateSequence(script.parentFile) { it.parentFile }
+                .firstOrNull { dir -> SETTINGS.any { File(dir, it).isFile } }
+                ?: return null
+            return File(build, RECORDS)
+                .listFiles()
+                .orEmpty()
+                .sortedByDescending { File(it, PATH_FILE).lastModified() }
+                .firstNotNullOfOrNull { record -> homeOf(record)?.let { IntellijPlatform(it, record) } }
+        }
+
+        /** The folder that [record] gives, when it is still an IntelliJ: a project cannot name any other folder. */
+        private fun homeOf(record: File): File? {
+            val home = when (val path = LiteFiles.readText(File(record, PATH_FILE))) {
+                is Outcome.Err -> return null
+                is Outcome.Ok -> File(path.value.trim())
+            }
+            return home.takeIf { it.isAbsolute && File(it, "product-info.json").isFile }
+        }
+    }
+
+    /** The jars of the modules and of the bundled plugins that the build uses. */
+    fun jars(): List<File> {
+        return record
+            .listFiles()
+            .orEmpty()
+            .filter { it.extension == "xml" }
+            .sortedBy { it.name }
+            .flatMap(::jarsIn)
+            .distinct()
+            .filter { it.isFile && LiteFiles.isInside(it, home) }
+    }
+
+    /** The jars that [module], an Ivy file, publishes. */
+    private fun jarsIn(module: File): List<File> {
+        val text = when (val read = LiteFiles.readText(module)) {
+            is Outcome.Err -> return emptyList()
+            is Outcome.Ok -> read.value
+        }
+        return ARTIFACT
+            .findAll(text)
+            .map { artifact -> ATTRIBUTE
+                .findAll(artifact.groupValues[1])
+                .associate { it.groupValues[1] to it.groupValues[2] } }
+            .filter { it["ext"] == "jar" }
+            .map { File(
+                home,
+                "${it["url"].orEmpty()}/${it["name"]}.jar",
+            ) }
+            .toList()
+    }
+}

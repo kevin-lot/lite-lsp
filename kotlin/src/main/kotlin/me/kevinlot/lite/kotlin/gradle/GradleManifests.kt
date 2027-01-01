@@ -26,7 +26,10 @@ class GradleManifests : BuildManifests() {
         val STRING = Regex(""""([^"$]+)"|'([^'$]+)'""")
     }
 
-    override val lockFiles = setOf(VersionCatalog.FILE_NAME)
+    override val lockFiles = setOf(
+        IntellijPlatform.PATH_FILE,
+        VersionCatalog.FILE_NAME,
+    )
     override val manifests = setOf("build.gradle", "build.gradle.kts")
 
     override fun environment(project: Project): GradleProjects {
