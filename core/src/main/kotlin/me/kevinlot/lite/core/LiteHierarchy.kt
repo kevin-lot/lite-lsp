@@ -168,7 +168,7 @@ abstract class LiteHierarchy(
         return users(type, scope).flatMap { inheritorsAt(it, type) }
     }
 
-    /** The members beside [member] that are one name with it: a getter and its setter. */
+    /** The members beside [member] that are one name with it: a getter and its setter, or overloads. */
     protected open fun twins(member: PsiElement): List<PsiElement> {
         return emptyList()
     }

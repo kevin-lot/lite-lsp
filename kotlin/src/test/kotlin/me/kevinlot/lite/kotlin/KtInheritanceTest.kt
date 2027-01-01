@@ -18,6 +18,7 @@ import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtFunction
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
+import me.kevinlot.lite.kotlin.resolve.KtInheritance
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -166,6 +167,20 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `kotlin implementations through a java interface`() {
+        val api = myFixture.addClass("interface Api { void run(); }")
+        val _ = myFixture.addClass("interface Sub extends Api {}")
+        val _ = myFixture.addFileToProject(
+            "c.kt",
+            "class C : Sub { override fun run() {} }",
+        )
+        assertEquals(
+            listOf("C"),
+            KtInheritance.inheritors(api, api.useScope).map { (it as PsiNamedElement).name },
+        )
+    }
+
+    @Test
     fun `override of a java method that kotlin renames`() {
         val map = myFixture.addClass(
             "package j; public interface M extends java.util.Map<String, String> { java.util.Set<String> keySet(); }",
@@ -270,6 +285,26 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename of a kotlin interface renames a java interface beside it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "Api.java",
+                "interface Api { void <ref>run(); }",
+            ),
+            TestFile(
+                "JavaImpl.java",
+                "class JavaImpl implements Api { public void <ref>run() {} }",
+            ),
+            TestFile(
+                "b.kt",
+                "interface B { fun <ref>run() }\nclass C : B, Api { override fun <caret>run() {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member of two supertypes renames both`() {
         myFixture.checkRename(
             "run",
@@ -279,6 +314,47 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
                 "interface A { fun <ref>run() }\ninterface B { fun <ref>run() }\nclass C : A, B { override fun "
                 + "<caret>run() {} }\n"
                 + "class D : B { override fun <ref>run() {} }\nfun f(b: B) = b.<ref>run()",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename through a java class that declares the member`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "Api.java",
+                "interface Api { void <ref>run(); }",
+            ),
+            TestFile(
+                "Base.java",
+                "abstract class Base implements Api { public void <ref>run() {} }",
+            ),
+            TestFile(
+                "b.kt",
+                "interface B { fun <caret>run() }\nclass C : Base(), B { override fun <ref>run() {} }\nclass D : "
+                + "Api { override fun <ref>run() {} }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename through a java interface between two kotlin ones`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "Api.java",
+                "interface Api { void <caret>run(); }",
+            ),
+            TestFile(
+                "Sub.java",
+                "interface Sub extends Api {}",
+            ),
+            TestFile(
+                "b.kt",
+                "interface B { fun <ref>run() }\nclass C : Sub, B { override fun <ref>run() {} }",
             ),
         )
     }

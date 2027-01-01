@@ -79,6 +79,12 @@ object PyInheritance : LiteHierarchy(
             .filterIsInstance<PyClass>()
     }
 
+    /** The setter and the deleter of a property have its name. */
+    override fun twins(member: PsiElement): List<PsiElement> {
+        val owner = ownerOf(member) ?: return emptyList()
+        return members(owner, member).filter { it != member && overrides(it, member) }
+    }
+
     /** Classes of the file of an `import … as` naming [type]: a text search of the class's name misses them. */
     private fun aliased(
         ref: PsiElement,

@@ -310,6 +310,18 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename of a getter renames its setter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { get <caret>run() { return 1 } set <ref>run(v: number) {} }\nnew A().<ref>run = 2",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member of two supertypes renames both`() {
         myFixture.checkRename(
             "run",
@@ -331,6 +343,32 @@ class TsInheritanceTest : TsTestCase() {
             TestFile(
                 "a.ts",
                 "class A {\n  <caret>run() {}\n}\nclass B {\n  run() {}\n}\nnew A().<ref>run();\nnew B().run();\n",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a private setter renames its getter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { private get <ref>run() { return 1 } private set <caret>run(v: number) {} }\nclass B "
+                + "extends A { run() {} }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of an overload renames the other ones`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { <ref>run(a: string): void; <ref>run(a: number): void; <caret>run(a: any) {} }\nnew "
+                + "A().<ref>run(2)",
             ),
         )
     }

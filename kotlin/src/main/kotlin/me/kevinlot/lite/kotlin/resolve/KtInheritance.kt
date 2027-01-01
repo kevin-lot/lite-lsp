@@ -5,6 +5,8 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.PsiReferenceList
+import com.intellij.psi.search.SearchScope
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.LiteHierarchy
 import me.kevinlot.lite.core.LiteImplementationSearcher
@@ -54,11 +56,24 @@ class KtOverrideRenameProcessor : LiteOverrideRenameProcessor(
 object KtInheritance : LiteHierarchy(
     KtLibraryOracle,
 ) {
-    /** The class whose supertype list names [user] as a supertype (not as a type argument of one). */
+    /** The Kotlin types only: the IDE finds the Java ones. */
+    override fun inheritors(
+        type: PsiElement,
+        scope: SearchScope,
+    ): List<PsiElement> {
+        return super.inheritors(type, scope).filterIsInstance<KtNamedDeclaration>()
+    }
+
+    /**
+     * The class whose supertype list names [user] as a supertype (not as a type argument of one). A Java class counts:
+     * a Kotlin one can extend it.
+     */
     override fun inheritorsAt(
         user: PsiElement,
         type: PsiElement,
     ): List<PsiElement> {
+        val java = user.parent as? PsiReferenceList
+        if (java != null) return listOfNotNull(java.parent as? PsiClass)
         val list = PsiTreeUtil.findFirstParent(
             user,
         ) { it.node?.elementType == E.SUPER_TYPE_LIST } ?: return emptyList()

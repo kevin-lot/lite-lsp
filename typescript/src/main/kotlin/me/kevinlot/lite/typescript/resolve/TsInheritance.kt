@@ -75,7 +75,6 @@ object TsInheritance : LiteHierarchy(
 
     override fun isMember(element: PsiElement): Boolean {
         if (element !is TsNamedDecl || element.type !in MEMBERS || element.name == null) return false
-        if (element.hasModifier("private") || element.nameIdentifier?.node?.elementType == T.PRIVATE_NAME) return false
         return (element as? TsFunction)?.isConstructor != true && ownerOf(element) != null
     }
 
@@ -98,8 +97,8 @@ object TsInheritance : LiteHierarchy(
         member: PsiElement,
         base: PsiElement,
     ): Boolean {
-        if (member !is TsNamedDecl || base !is TsNamedDecl || !isMember(base)) return false
-        return member.name == base.name && member.isStatic == base.isStatic
+        if (member !is TsNamedDecl || base !is TsNamedDecl) return false
+        return !isPrivate(member) && !isPrivate(base) && sameName(member, base)
     }
 
     /** Class or interface declaring [member], or the variable annotated with a type whose object literal holds it. */
@@ -122,9 +121,27 @@ object TsInheritance : LiteHierarchy(
         return types.mapNotNull { (it as? TsType.Cls)?.decl as? TsClass }
     }
 
+    /** The setter of a getter, and the other overloads. */
+    override fun twins(member: PsiElement): List<PsiElement> {
+        val owner = ownerOf(member) ?: return emptyList()
+        return members(owner, member).filter { it != member && sameName(member, it) }
+    }
+
+    private fun isPrivate(member: TsNamedDecl): Boolean {
+        return member.hasModifier("private") || member.nameIdentifier?.node?.elementType == T.PRIVATE_NAME
+    }
+
     private fun literalOf(variable: TsNamedDecl): PsiElement? {
         return variable
             .initializer
             ?.takeIf { it.node.elementType == E.OBJECT_LITERAL }
+    }
+
+    private fun sameName(
+        member: PsiElement,
+        other: PsiElement,
+    ): Boolean {
+        if (member !is TsNamedDecl || other !is TsNamedDecl) return false
+        return member.name == other.name && member.isStatic == other.isStatic
     }
 }
