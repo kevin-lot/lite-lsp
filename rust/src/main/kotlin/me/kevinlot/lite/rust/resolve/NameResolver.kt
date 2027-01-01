@@ -13,6 +13,7 @@ import me.kevinlot.lite.rust.RsFile
 import me.kevinlot.lite.rust.lexer.RsTokens as T
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RS_PATS
+import me.kevinlot.lite.rust.psi.RS_TYPES
 import me.kevinlot.lite.rust.psi.RsFieldLookup
 import me.kevinlot.lite.rust.psi.RsMethodCall
 import me.kevinlot.lite.rust.psi.RsModDeclItem
@@ -66,7 +67,19 @@ object NameResolver {
     // the scopes whose glob prefixes are being resolved, on this thread
     private val GLOB_PREFIXES = ThreadLocal.withInitial { HashSet<PsiElement>() }
 
+    /** `derive_const` is the one of the standard library. */
+    private val DERIVES = setOf("derive", "derive_const")
+
     private val GUARD = RecursionGuard()
+
+    /** The associated types that [owner], a trait or an `impl`, has. */
+    fun aliases(owner: PsiElement): List<RsNamedElement> {
+        return owner
+            .child(E.MEMBERS)
+            ?.children(E.TYPE_ALIAS)
+            .orEmpty()
+            .filterIsInstance<RsNamedElement>()
+    }
 
     /** Items of `impl Type` and `impl Trait for Type` blocks (plus trait defaults). */
     fun associated(
@@ -82,6 +95,7 @@ object NameResolver {
                     .orEmpty()
                     .ifEmpty { implementedTraits(impl).flatMap { traitMembers(it, name) } }
             }
+            .ifEmpty { derivedTraits(type).flatMap { traitMembers(it, name) } }
     }
 
     fun bindings(
@@ -97,6 +111,17 @@ object NameResolver {
                 .filterIsInstance<RsPatBinding>()
         }
         return all.filter { it.name == name && resolvePatBinding(it).isEmpty() }
+    }
+
+    /** The traits that `#[derive(Clone, Debug)]` gives to [item]: a macro writes their `impl`. */
+    fun derivedTraits(item: PsiElement): List<PsiElement> {
+        return item
+            .children(E.OUTER_ATTR)
+            .flatMap { it.descendants(E.META_ITEM) }
+            .filter { it.firstChild?.text in DERIVES }
+            .flatMap { it.descendants(E.PATH).filterIsInstance<RsPath>() }
+            .flatMap(::resolvePath)
+            .filter { it.isA(E.TRAIT_ITEM) }
     }
 
     fun fieldName(field: PsiElement): String? {
@@ -118,9 +143,17 @@ object NameResolver {
                     ?.children(E.NAMED_FIELD_DECL)
                     ?: e.child(E.TUPLE_FIELDS)?.children(E.TUPLE_FIELD_DECL).orEmpty()
             }
-            E.TYPE_ALIAS -> guarded { RsTypes.typeTargetsOfChild(e).flatMap { fieldsOf(it) } }
+            E.TYPE_ALIAS -> guarded { typeTargets(e).flatMap { fieldsOf(it) } }
             else -> emptyList()
         }
+    }
+
+    /** The functions [name] that [owner], a trait or an `impl`, has in its body. */
+    fun functions(
+        owner: PsiElement,
+        name: String,
+    ): List<PsiElement> {
+        return traitMembers(owner, name).filter { it.isA(E.FUNCTION) }
     }
 
     /**
@@ -139,7 +172,7 @@ object NameResolver {
                     library,
                 )
                 .filter { impl ->
-                    val targets = RsTypes.typeTargetsOfChild(impl)
+                    val targets = typeTargets(impl)
                     targets.isEmpty() || type in targets
                 }
         }
@@ -155,6 +188,15 @@ object NameResolver {
             type,
             PROJECT_IMPLS_KEY,
         ) { matching(library = false) }
+    }
+
+    /** A trait without items, such as `Copy` or `Send`: the code often has no `impl` of it. */
+    fun isMarker(trait: PsiElement): Boolean {
+        return trait
+            .child(E.MEMBERS)
+            ?.children
+            .orEmpty()
+            .isEmpty()
     }
 
     /**
@@ -238,10 +280,10 @@ object NameResolver {
             E.STRUCT_ITEM -> associated(target, name)
             E.TRAIT_ITEM -> traitMembers(target, name)
             E.TYPE_ALIAS -> {
-                guarded { RsTypes.typeTargetsOfChild(target).flatMap { member(it, name, ns) } }
+                guarded { typeTargets(target).flatMap { member(it, name, ns) } }
                     .ifEmpty { associated(target, name) }
             }
-            E.TYPE_PARAMETER -> RsTypes.boundTraits(target).flatMap { inheritedMembers(it, name) }.distinct()
+            E.TYPE_PARAMETER -> RsBounds.traits(target).flatMap { inheritedMembers(it, name) }.distinct()
             else -> emptyList()
         }
     }
@@ -372,7 +414,7 @@ object NameResolver {
             E.STRUCT_ITEM,
             E.ENUM_ITEM,
         ) ?: return emptyList()
-        if (owner.isA(E.IMPL_ITEM)) return RsTypes.typeTargetsOfChild(owner)
+        if (owner.isA(E.IMPL_ITEM)) return typeTargets(owner)
         return listOf(owner)
     }
 
@@ -384,6 +426,17 @@ object NameResolver {
             .child(E.MEMBERS)
             ?.let { membersNamed(it, name) }
             .orEmpty()
+    }
+
+    /** The items that the type child of [owner] names: a struct, an enum, a trait, an alias or a type parameter. */
+    fun typeTargets(owner: PsiElement?): List<PsiElement> {
+        val type = owner?.child(RS_TYPES) ?: return emptyList()
+        return when (type.elementType) {
+            E.PAREN_TYPE,
+            E.REF_LIKE_TYPE -> typeTargets(type)
+            E.PATH_TYPE -> (type.child(E.PATH) as RsPath?)?.let(::resolvePath).orEmpty()
+            else -> emptyList()
+        }
     }
 
     internal fun resolvePathIn(
@@ -594,7 +647,7 @@ object NameResolver {
         return traitMembers(trait, name)
             .ifEmpty { LiteHierarchy.nearest(
                 trait,
-                RsTypes::superTraits,
+                RsBounds::traits,
             ) { traitMembers(it, name) } }
     }
 
@@ -767,7 +820,7 @@ object NameResolver {
                 val owner = typeQual
                     .traitPath
                     ?.let { resolvePathIn(it, TYPES) }
-                    ?: RsTypes.typeTargetsOfChild(typeQual)
+                    ?: typeTargets(typeQual)
                 owner.flatMap { member(it, name, ns) }
             }
             path.child(T.COLON_COLON) != null -> {

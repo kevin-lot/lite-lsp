@@ -14,7 +14,6 @@ import me.kevinlot.lite.rust.psi.child
 import me.kevinlot.lite.rust.psi.elementType
 import me.kevinlot.lite.rust.psi.isAny
 import me.kevinlot.lite.rust.psi.traitPath
-import me.kevinlot.lite.rust.types.RsTypes
 
 class RsImplementationSearcher : LiteImplementationSearcher(
     RsInheritance,
@@ -43,7 +42,7 @@ object RsInheritance : LiteHierarchy {
             E.STRUCT_ITEM -> {
                 NameResolver
                     .implsOf(type)
-                    .filter { type in RsTypes.typeTargetsOfChild(it) && PsiSearchScopeUtil.isInScope(scope, it) }
+                    .filter { type in NameResolver.typeTargets(it) && PsiSearchScopeUtil.isInScope(scope, it) }
             }
             E.TRAIT_ITEM -> traitInheritors(type, scope)
             else -> emptyList()

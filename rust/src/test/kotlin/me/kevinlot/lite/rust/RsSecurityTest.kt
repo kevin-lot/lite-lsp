@@ -24,6 +24,11 @@ import org.junit.runners.JUnit4
 class RsSecurityTest : BasePlatformTestCase() {
     private companion object {
         const val FAKE_TOKEN = "FAKE-TOKEN-1234"
+        const val ITERATOR = (
+            "trait Iterator { type Item; fn map<B, F: FnMut(Self::Item) -> B>(self, f: F) -> Map<Self, F>; } "
+            + "struct S; impl Iterator for S { type Item = u8; } struct Map<I, F>(I, F); "
+            + "impl<B, I: Iterator, F: FnMut(I::Item) -> B> Iterator for Map<I, F> { type Item = B; }"
+        )
         const val TRUST_HEADLESS_DISABLED = "idea.trust.headless.disabled"
 
         val LISTS = listOf(
@@ -170,14 +175,33 @@ class RsSecurityTest : BasePlatformTestCase() {
             "struct S; impl Deref for S { type Target = S; } fn f(a: S) { a.b(); }",
             "struct S; impl Iterator for S { type Item = Self::Item; } fn f(a: S) { for b in a { b.c(); } }",
             "struct S; impl T for S { type A = Self::B; type B = Self::A; fn f(a: Self::A) { a.b(); } }",
+            "struct S<T>(T); impl<T> Deref for S<T> { type Target = S<S<T>>; } fn f(a: S<u8>) { a.b(); }",
             "struct S; trait T { type Item; } impl T for S { type Item = Self::Item; fn f(a: Self::Item) { a.b(); } "
             + "}",
             "trait A: B {} trait B: A {} fn f<T: A>(a: T) { a.b(); }",
+            "trait A { fn b(&self); } trait B {} impl<T: B> A for T {} impl<T: A> B for T {} fn f(a: u8) { a.b(); }",
             "type A = A; fn f(a: A) { a.b(); }",
             "type A<T> = A<A<T>>; fn f(a: A<u8>) { a.b(); }",
         )
         codes.forEach { code ->
             val file = myFixture.configureByText("a.rs", code)
+            assertNotEmpty(LiteCorpus.targets("a.rs", file))
+        }
+    }
+
+    @Test
+    fun `a type through many calls, operators or variables does not overflow the stack`() {
+        val codes = listOf(
+            "a" + ".map(|b| b)".repeat(2_000),
+            "a" + " + a".repeat(2_000),
+            "a" + " as u8".repeat(2_000),
+            (1..2_000).joinToString(" ") { "let a = a.map(|b| b);" } + " a",
+        )
+        codes.forEach { code ->
+            val file = myFixture.configureByText(
+                "a.rs",
+                "$ITERATOR fn f(a: S) { let c = { $code }; c.d(); }",
+            )
             assertNotEmpty(LiteCorpus.targets("a.rs", file))
         }
     }
