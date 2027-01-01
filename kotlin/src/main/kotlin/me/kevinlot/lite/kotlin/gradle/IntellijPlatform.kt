@@ -14,7 +14,7 @@ class IntellijPlatform private constructor(
     private val record: File,
 ) {
     companion object {
-        /** The folder of an IntelliJ. Gradle writes it when it configures the build, not with a reused configuration. */
+        /** The folder of an IntelliJ. Gradle writes it when it configures a build: a reused configuration keeps it. */
         private const val PATH_FILE = "platform-path.txt"
         private const val RECORDS = ".intellijPlatform/localPlatformArtifacts"
         private val ARTIFACT = Regex("""<artifact\s([^>]*)>""")
