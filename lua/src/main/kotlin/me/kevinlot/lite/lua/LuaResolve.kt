@@ -1,7 +1,6 @@
 package me.kevinlot.lite.lua
 
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiComment
@@ -20,6 +19,7 @@ import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.FoldersAbove
 import me.kevinlot.lite.core.LinkPath
+import me.kevinlot.lite.core.innermostContentRoot
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.withIncluded
 import me.kevinlot.lite.lua.LuaElementTypes as E
@@ -85,9 +85,7 @@ object LuaRequire {
     /** Folders a module name is searched from: the content root (and its `lua/`, `src/`), then the file's folders. */
     private fun roots(from: PsiFile): List<VirtualFile> {
         val vf = from.originalFile.virtualFile ?: return emptyList()
-        val root = ProjectFileIndex
-            .getInstance(from.project)
-            .getContentRootForFile(vf)
+        val root = innermostContentRoot(from.project, vf)
         val out = LinkedHashSet<VirtualFile>()
         if (root != null) {
             out += root

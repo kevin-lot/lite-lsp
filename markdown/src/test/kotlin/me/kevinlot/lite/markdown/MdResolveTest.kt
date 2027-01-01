@@ -5,6 +5,7 @@ import com.intellij.openapi.fileEditor.FileEditorManager
 import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.TestFile
 import me.kevinlot.lite.core.firstOf
+import me.kevinlot.lite.core.withExcluded
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.JUnit4
@@ -307,6 +308,22 @@ class MdResolveTest : MdTestCase() {
             listOf("docs/logo.png", "other.md"),
             PsiTreeUtil.findChildrenOfType(file, MdLinkDestination::class.java).map { it.dest },
         )
+    }
+
+    @Test
+    fun `link from the root in an excluded folder`() {
+        myFixture.withExcluded(
+            "build",
+        ) {
+            toFile(
+                "docs/setup.md",
+                TestFile("docs/setup.md", "# Setup"),
+                TestFile(
+                    "build/notes.md",
+                    "[x](/docs/<ref>setup.md)",
+                ),
+            )
+        }
     }
 
     @Test

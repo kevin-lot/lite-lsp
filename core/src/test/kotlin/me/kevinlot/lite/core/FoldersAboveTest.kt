@@ -56,14 +56,13 @@ class FoldersAboveTest : BasePlatformTestCase() {
     @Test
     fun `an excluded folder has the limit of the project`() {
         val file = add("app/build/a.txt")
-        PsiTestUtil.addExcludedRoot(module, file.parent)
-        try {
+        myFixture.withExcluded(
+            "app/build",
+        ) {
             assertEquals(
                 listOf("/src/app/build", "/src/app", "/src"),
                 paths(FoldersAbove.inProject(project, file)),
             )
-        } finally {
-            PsiTestUtil.removeExcludedRoot(module, file.parent)
         }
     }
 

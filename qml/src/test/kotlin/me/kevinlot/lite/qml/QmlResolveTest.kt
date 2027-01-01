@@ -1,6 +1,7 @@
 package me.kevinlot.lite.qml
 
 import me.kevinlot.lite.core.TestFile
+import me.kevinlot.lite.core.withExcluded
 import me.kevinlot.lite.qml.psi.QmlModuleUri
 import me.kevinlot.lite.qml.resolve.QmlEnvironment
 import org.junit.Test
@@ -278,6 +279,22 @@ class QmlResolveTest : QmlTestCase() {
     @Test
     fun `member through id`() {
         one("Item {\n  id: root\n  property int <def>count: 0\n  Item { width: root.<ref>count }\n}")
+    }
+
+    @Test
+    fun `module of the project in an excluded folder`() {
+        myFixture.withExcluded(
+            "build",
+        ) {
+            resolve.toFile(
+                "Lib/Badge.qml",
+                TestFile("Lib/Badge.qml", "Item {}"),
+                TestFile(
+                    "build/Main.qml",
+                    "import Lib\nItem { <ref>Badge {} }",
+                ),
+            )
+        }
     }
 
     @Test

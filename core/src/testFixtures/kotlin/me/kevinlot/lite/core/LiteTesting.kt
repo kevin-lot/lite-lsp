@@ -19,6 +19,7 @@ import com.intellij.psi.search.searches.DefinitionsScopedSearch
 import com.intellij.psi.search.searches.ReferencesSearch
 import com.intellij.psi.tree.IElementType
 import com.intellij.psi.util.PsiTreeUtil
+import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.CodeInsightTestFixture
 import java.io.IOException
 import java.lang.reflect.Method
@@ -115,6 +116,20 @@ fun CodeInsightTestFixture.tempFile(path: String): VirtualFile {
 /** The code of the file at [path] in the project of the test. */
 fun CodeInsightTestFixture.tempPsi(path: String): PsiFile {
     return project.psiOf(tempFile(path))
+}
+
+/** Runs [check] with [folder] of the project excluded from the IDE, as a build output is. */
+fun CodeInsightTestFixture.withExcluded(
+    folder: String,
+    check: () -> Unit,
+) {
+    val excluded = tempDirFixture.findOrCreateDir(folder)
+    PsiTestUtil.addExcludedRoot(module, excluded)
+    try {
+        check()
+    } finally {
+        PsiTestUtil.removeExcludedRoot(module, excluded)
+    }
 }
 
 /** Runs [check] with [file] on the disk, in the folder above the project of the test. */

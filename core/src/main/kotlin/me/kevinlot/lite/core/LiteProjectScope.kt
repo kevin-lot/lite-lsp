@@ -43,9 +43,7 @@ data class ProjectLayout(
     ): ProjectRoot? {
         file ?: return null
         if (file.fileSystem is JarFileSystem) return null
-        val content = ProjectFileIndex
-            .getInstance(project)
-            .getContentRootForFile(file, false)
+        val content = innermostContentRoot(project, file)
         // One file can be open without its folder. The folders above it are not open.
         if (outermostContentRoot(project, file) == file && !file.isDirectory) return ProjectRoot(file.path)
         val open = FoldersAbove.inProject(project, file)
@@ -188,17 +186,26 @@ private constructor(
     }
 }
 
+/** The nearest open folder that holds [file], also when the IDE excludes the file (`build/`). */
+fun innermostContentRoot(
+    project: Project,
+    file: VirtualFile,
+): VirtualFile? {
+    return ProjectFileIndex
+        .getInstance(project)
+        .getContentRootForFile(file, false)
+}
+
 /**
- * The highest open folder that holds [file], also when the IDE excludes it (`build/`). The Gradle import makes a
+ * The highest open folder that holds [file], also when the IDE excludes the file. The Gradle import makes a
  * content root of each `src/main`, inside the one of its module, which holds the build script.
  */
 fun outermostContentRoot(
     project: Project,
     file: VirtualFile,
 ): VirtualFile? {
-    val index = ProjectFileIndex.getInstance(project)
     return generateSequence(
-        index.getContentRootForFile(file, false),
-    ) { root -> root.parent?.let { index.getContentRootForFile(it, false) } }
+        innermostContentRoot(project, file),
+    ) { root -> root.parent?.let { innermostContentRoot(project, it) } }
         .lastOrNull()
 }

@@ -1,7 +1,6 @@
 package me.kevinlot.lite.qml.resolve
 
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.ModificationTracker
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtilCore
@@ -17,6 +16,7 @@ import me.kevinlot.lite.core.LinkPath
 import me.kevinlot.lite.core.LiteFiles
 import me.kevinlot.lite.core.ModificationStamp
 import me.kevinlot.lite.core.Outcome
+import me.kevinlot.lite.core.innermostContentRoot
 import me.kevinlot.lite.qml.QmlFile
 import me.kevinlot.lite.qml.psi.QmlModuleUri
 import me.kevinlot.lite.qml.psi.QmlObject
@@ -138,9 +138,7 @@ object QmlEnvironment {
             val dir = root.findFileByRelativePath(path)
             return listOfNotNull(dir)
         }
-        val content = ProjectFileIndex
-            .getInstance(project)
-            .getContentRootForFile(from)
+        val content = innermostContentRoot(project, from)
         return (importPaths + listOfNotNull(content)).mapNotNull {
             it
                 .findFileByRelativePath(rel)

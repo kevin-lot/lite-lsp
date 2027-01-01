@@ -791,8 +791,9 @@ class LiteCoreTest : BasePlatformTestCase() {
         val file = myFixture
             .addFileToProject("out/a.txt", "")
             .virtualFile
-        PsiTestUtil.addExcludedRoot(module, file.parent)
-        try {
+        myFixture.withExcluded(
+            "out",
+        ) {
             assertEquals(
                 ProjectRoot("/src"),
                 ProjectLayout(
@@ -800,8 +801,6 @@ class LiteCoreTest : BasePlatformTestCase() {
                     rootManifests = listOf("none.toml"),
                 ).rootOf(project, file),
             )
-        } finally {
-            PsiTestUtil.removeExcludedRoot(module, file.parent)
         }
     }
 
