@@ -173,6 +173,12 @@ class DartSecurityTest : DartTestCase() {
             20,
             from = 5,
         ) { "class A { A b() => this; } void f(A a) { a${".b()".repeat(it)}; }" }.check(::resolveTime)
+        LinearTime(
+            20,
+            from = 5,
+        ) {
+            "class A { T b<T>(T Function(A) f) => throw 0; } void f(A a) { a${".b((x) => x)".repeat(it)}; }"
+        }.check(::resolveTime)
     }
 
     @Test

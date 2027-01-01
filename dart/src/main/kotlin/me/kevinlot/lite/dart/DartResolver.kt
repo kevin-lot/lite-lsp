@@ -3,10 +3,8 @@ package me.kevinlot.lite.dart
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValue
-import com.intellij.psi.util.CachedValueProvider
-import com.intellij.psi.util.CachedValuesManager
-import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.dart.DartElementTypes as E
@@ -30,7 +28,6 @@ object DartResolver {
     )
     private val GUARD = RecursionGuard()
     private val RESOLVED = Key.create<CachedValue<List<PsiElement>>>("lite.dart.resolved")
-    private val RUNNING = ThreadLocal.withInitial { HashSet<PsiElement>() }
 
     val CLASSES = setOf(
         E.CLASS_DEFINITION,
@@ -190,29 +187,19 @@ object DartResolver {
 
     /** A name whose type needs the name itself (`var a = b; var b = a;`) resolves to nothing instead of looping. */
     fun resolve(ref: DartRef): List<PsiElement> {
-        val running = RUNNING.get()
-        if (!running.add(ref)) return emptyList()
-        try {
-            return GUARD.run(
-                emptyList(),
-            ) {
-                CachedValuesManager.getCachedValue(
-                    ref,
-                    RESOLVED,
-                ) {
-                    val resolved = targets(ref)
-                        .map { it.element }
-                        .distinct()
-                    val found = DartLocalizations.entries(ref, resolved)
-                    CachedValueProvider.Result.create(
-                        found,
-                        PsiModificationTracker.MODIFICATION_COUNT,
-                    )
-                }
-            }
-        } finally {
-            running.remove(ref)
-        }
+        return GUARD.run(
+            emptyList(),
+        ) { LiteCache.cachedNonRecursive(
+            ref,
+            RESOLVED,
+            DartLibraryOracle,
+            emptyList(),
+        ) {
+            val resolved = targets(ref)
+                .map { it.element }
+                .distinct()
+            DartLocalizations.entries(ref, resolved)
+        } }
     }
 
     /** The first target of the name [expression] ends with. */

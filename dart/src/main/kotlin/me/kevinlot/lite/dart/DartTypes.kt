@@ -1,7 +1,10 @@
 package me.kevinlot.lite.dart
 
+import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
+import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.PsiTreeUtil
+import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteType
 import me.kevinlot.lite.core.RecursionGuard
 import me.kevinlot.lite.core.TypeBindings
@@ -27,6 +30,7 @@ object DartTypes {
         E.PARENTHESIZED_EXPRESSION,
         E.TERNARY_EXPRESSION,
     )
+    private val TYPE = Key.create<CachedValue<DartType>>("lite.dart.type")
     private val WRITTEN = setOf(
         E.FUNCTION_TYPE,
         E.RECORD_TYPE,
@@ -156,10 +160,17 @@ object DartTypes {
         return theirs.accepts(TypeHierarchy(own)) && !own.accepts(TypeHierarchy(theirs))
     }
 
+    /** A closure reads the receiver of its call again: without the cache, each call of a chain doubles the work. */
     fun of(expression: PsiElement?): DartType {
+        expression ?: return DartType.Unknown
         return GUARD.run(
             DartType.Unknown,
-        ) { expression?.let(::compute) ?: DartType.Unknown }
+        ) { LiteCache.cachedNonRecursive(
+            expression,
+            TYPE,
+            DartLibraryOracle,
+            DartType.Unknown,
+        ) { compute(expression) ?: DartType.Unknown } }
     }
 
     /**
