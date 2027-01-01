@@ -912,6 +912,36 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `an index by a number`() {
+        typed(
+            """
+                struct W;
+                struct D;
+                struct A;
+                impl A { fn <def>x(&self) {} }
+                impl Index<&str> for W { type Output = D; }
+                impl Index<usize> for W { type Output = A; }
+                fn f(w: W) { w[0].<ref>x(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `an index by a text`() {
+        typed(
+            """
+                struct W;
+                struct D;
+                struct A;
+                impl A { fn <def>x(&self) {} }
+                impl Index<usize> for W { type Output = D; }
+                impl Index<&str> for W { type Output = A; }
+                fn f(w: W) { w["a"].<ref>x(); }
+            """,
+        )
+    }
+
+    @Test
     fun `an iterator of the code`() {
         typed(
             """

@@ -472,7 +472,7 @@ object RsTypes {
                 when {
                     type is RsType.Slice -> if (isRange) type else type.element
                     type is RsType.Prim && type.name == "str" -> type
-                    else -> type.associated("Index", "Output")?.takeIf { it.isKnown }
+                    else -> output(type, "Index", index)?.takeIf { it.isKnown }
                 }
             }
             ?: RsType.Unknown
@@ -703,26 +703,11 @@ object RsTypes {
                 ?.value
                 ?: numbers.firstNotNullOf { it }
         }
-        val own = types.firstOrNull() ?: return RsType.Unknown
-        val trait = OPERATORS.getValue(operator)
-        val given = own
-            .impls(operands.first())
-            .filter { it.traitName == trait }
-            .mapNotNull { it.traitFor(own) }
-        if (given.isEmpty()) return own.associated(trait, "Output") ?: RsType.Unknown
-        // `Instant - Instant` and `Instant - Duration` have two results; a `&String` can be the `&str` of the trait
-        return given
-            .filter { type ->
-                val operand = parameters(type.item)
-                    .firstOrNull()
-                    ?.let { type.bindings[it] }
-                operand == null || types.size < 2 || operand.admits(types[1])
-            }
-            .ifEmpty { given }
-            .mapNotNull { it.value("Output") }
-            .distinct()
-            .singleOrNull()
-            ?: RsType.Unknown
+        return output(
+            types.firstOrNull() ?: return RsType.Unknown,
+            OPERATORS.getValue(operator),
+            operands.getOrNull(1),
+        ) ?: RsType.Unknown
     }
 
     /** What has the common node `EXPR`: an operator, a jump or a `loop`. */
@@ -751,6 +736,34 @@ object RsTypes {
                 binary(expression, operator)
             }
         }
+    }
+
+    /** The `Output` of the operator [trait] of [type] with [operand]; null when the code does not tell it. */
+    private fun output(
+        type: RsType,
+        trait: String,
+        operand: PsiElement?,
+    ): RsType? {
+        val given = type
+            .impls(operand ?: return type.associated(trait, "Output"))
+            .filter { it.traitName == trait }
+            .mapNotNull { it.traitFor(type) }
+        if (given.isEmpty()) return type.associated(trait, "Output")
+        val actual = of(operand)
+        // the `2` of `a * 2` can be each number
+        val isNumber = operand.isA(E.LIT_EXPR) && actual is RsType.Prim
+        // `Instant - Instant` and `Instant - Duration` have two results; a `&String` can be the `&str` of the trait
+        return given
+            .filter { each ->
+                val wanted = parameters(each.item)
+                    .firstOrNull()
+                    ?.let { each.bindings[it] }
+                wanted == null || wanted.admits(actual) || (isNumber && wanted is RsType.Prim)
+            }
+            .ifEmpty { given }
+            .mapNotNull { it.value("Output") }
+            .distinct()
+            .singleOrNull()
     }
 
     /** `A::Item`, `Self::Item` or `<A as B>::Item`, where [path] can name each one of [targets]. */
