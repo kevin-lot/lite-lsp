@@ -388,6 +388,19 @@ class ScalaInheritanceTest : ScalaTestCase() {
     }
 
     @Test
+    fun `rename of a getter renames its setter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "class A { def <caret>run: Int = 1; def <ref>run_=(v: Int): Unit = {} }\nobject B { val a = new A; "
+                + "println(a.<ref>run); a.<ref>run = 2 }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member of two supertypes renames both`() {
         myFixture.checkRename(
             "run",
@@ -397,6 +410,19 @@ class ScalaInheritanceTest : ScalaTestCase() {
                 "trait A { def <ref>run(): Unit }\ntrait B { def <ref>run(): Unit }\n"
                 + "class C extends A with B { def <caret>run(): Unit = {} }\n"
                 + "class D extends B { def <ref>run(): Unit = {} }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a setter renames its getter`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.scala",
+                "trait T { def <ref>run: Int; def <ref>run_=(v: Int): Unit }\nclass A extends T { def <ref>run: Int "
+                + "= 1; def <caret>run_=(v: Int): Unit = {}; def run(a: Int, b: Int) = a }",
             ),
         )
     }

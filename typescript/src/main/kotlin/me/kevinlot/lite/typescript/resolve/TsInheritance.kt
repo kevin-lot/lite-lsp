@@ -74,7 +74,8 @@ object TsInheritance : LiteHierarchy(
     }
 
     override fun isMember(element: PsiElement): Boolean {
-        if (element !is TsNamedDecl || element.type !in MEMBERS || element.name == null) return false
+        if (element !is TsNamedDecl || element.name == null) return false
+        if (element.type !in MEMBERS && !element.isParameterProperty) return false
         return (element as? TsFunction)?.isConstructor != true && ownerOf(element) != null
     }
 
@@ -90,6 +91,7 @@ object TsInheritance : LiteHierarchy(
         return holder
             ?.children
             .orEmpty()
+            .flatMap { listOf(it) + (it as? TsFunction)?.parameters.orEmpty() }
             .filter(::isMember)
     }
 
@@ -103,6 +105,7 @@ object TsInheritance : LiteHierarchy(
 
     /** Class or interface declaring [member], or the variable annotated with a type whose object literal holds it. */
     override fun ownerOf(member: PsiElement): TsNamedDecl? {
+        if ((member as? TsNamedDecl)?.isParameterProperty == true) return ownerOf(member.parent.parent)
         val holder = member.parent ?: return null
         if (holder.node?.elementType != E.OBJECT_LITERAL) {
             return (holder.parent as? TsClass)?.takeIf { it.body == holder }
@@ -121,10 +124,13 @@ object TsInheritance : LiteHierarchy(
         return types.mapNotNull { (it as? TsType.Cls)?.decl as? TsClass }
     }
 
-    /** The setter of a getter, and the other overloads. */
+    /** The setter of a getter, and the other overloads: an interface can be in more than one part. */
     override fun twins(member: PsiElement): List<PsiElement> {
         val owner = ownerOf(member) ?: return emptyList()
-        return members(owner, member).filter { it != member && sameName(member, it) }
+        val parts = (owner as? TsClass)?.let(TsTypes::merged) ?: listOf(owner)
+        return parts
+            .flatMap { members(it, member) }
+            .filter { it != member && sameName(member, it) }
     }
 
     private fun isPrivate(member: TsNamedDecl): Boolean {

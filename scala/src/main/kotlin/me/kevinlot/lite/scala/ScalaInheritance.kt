@@ -25,15 +25,27 @@ class ScalaOverrideReference(
     }
 }
 
+/** The setter of `size` is `size_=`. */
 class ScalaOverrideRenameProcessor : LiteOverrideRenameProcessor(
     ScalaInheritance,
-)
+) {
+    override fun nameOf(
+        member: PsiElement,
+        newName: String,
+    ): String {
+        val name = newName.removeSuffix(ScalaInheritance.SETTER)
+        return if (ScalaInheritance.isSetter(member)) name + ScalaInheritance.SETTER else name
+    }
+}
 
 /**
  * Supertypes and overrides, both ways: a member to what it overrides or implements, a type or member to its
  * implementations.
  */
 object ScalaInheritance : LiteHierarchy() {
+    /** The end of the name of a setter. */
+    const val SETTER = "_="
+
     /** The class, object, enum case or `new T { … }` whose parents name [user] (not as a type argument of one). */
     override fun inheritorsAt(
         user: PsiElement,
@@ -55,6 +67,11 @@ object ScalaInheritance : LiteHierarchy() {
 
     override fun isMember(element: PsiElement): Boolean {
         return element is ScalaNamed && element.name != null && ownerOf(element) != null
+    }
+
+    /** Whether [element] runs for `a.size = 2`. */
+    fun isSetter(element: PsiElement): Boolean {
+        return element is ScalaFunction && element.name?.endsWith(SETTER) == true
     }
 
     override fun isType(element: PsiElement): Boolean {
@@ -111,7 +128,20 @@ object ScalaInheritance : LiteHierarchy() {
             .mapNotNull(ScalaResolve::classOfType)
     }
 
-    private fun arity(member: ScalaNamed): Int? {
+    /** The setter `size_=` of a getter `size`, and its getter. */
+    override fun twins(member: PsiElement): List<PsiElement> {
+        val owner = ownerOf(member) ?: return emptyList()
+        val name = (member as? ScalaNamed)
+            ?.name
+            ?.removeSuffix(SETTER)
+            ?: return emptyList()
+        return members(owner, member)
+            .filterIsInstance<ScalaNamed>()
+            .filter { it.name?.removeSuffix(SETTER) == name && isSetter(it) != isSetter(member) }
+            .filter { listOf(it, member).any { each -> !isSetter(each) && arity(each) == 0 } }
+    }
+
+    private fun arity(member: PsiElement): Int? {
         return when (member) {
             is ScalaFunction -> member.arity
             is ScalaVariable -> 0

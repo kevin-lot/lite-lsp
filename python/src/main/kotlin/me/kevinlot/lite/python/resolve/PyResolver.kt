@@ -20,8 +20,8 @@ import me.kevinlot.lite.core.LibraryOracle
 import me.kevinlot.lite.core.LiteCache
 import me.kevinlot.lite.core.LiteChain
 import me.kevinlot.lite.core.LiteReference
-import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.core.RecursionGuard
+import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.python.PyFile
 import me.kevinlot.lite.python.lexer.PyTokens as T
 import me.kevinlot.lite.python.parser.PyElementTypes as E

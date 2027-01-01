@@ -322,6 +322,19 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename of a member of an interface in two parts`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { <caret>run(a: string): void }\ninterface A { <ref>run(a: number): void }\nfunction "
+                + "f(a: A) { a.<ref>run(2) }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member of two supertypes renames both`() {
         myFixture.checkRename(
             "run",
@@ -336,6 +349,19 @@ class TsInheritanceTest : TsTestCase() {
     }
 
     @Test
+    fun `rename of a member renames the constructor parameter that declares it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "interface A { <caret>run: string }\nclass C implements A { constructor(readonly <ref>run: string) "
+                + "{} }\nnew C('').<ref>run",
+            ),
+        )
+    }
+
+    @Test
     fun `rename of a member that overrides nothing keeps the same name elsewhere`() {
         myFixture.checkRename(
             "run",
@@ -343,6 +369,35 @@ class TsInheritanceTest : TsTestCase() {
             TestFile(
                 "a.ts",
                 "class A {\n  <caret>run() {}\n}\nclass B {\n  run() {}\n}\nnew A().<ref>run();\nnew B().run();\n",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a private constructor parameter renames its uses`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "class A { constructor(private <caret>run: string) { <ref>run.trim() } m() { return this.<ref>run } "
+                + "}\nclass B { constructor(run: string) {} }",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename of a public constructor parameter reaches another file`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "a.ts",
+                "export class A { constructor(public <caret>run: string) {} }",
+            ),
+            TestFile(
+                "b.ts",
+                "import { A } from './a'\nnew A('').<ref>run",
             ),
         )
     }

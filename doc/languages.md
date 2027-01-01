@@ -168,7 +168,8 @@ One language, JSX/TSX included.
 - **Inheritance**: Go to Implementation lists the classes implementing an interface, the interfaces extending it, the
   subclasses of a class and an object literal annotated with the type (`const x: Api = { … }`); for a member, the
   members of the same name in them (`override` is optional; static and instance apart). Ctrl/Cmd+Click on the name of
-  such a member goes to the one of the nearest supertype. Usages of a member include its overrides, and renaming either
+  such a member goes to the one of the nearest supertype. A constructor parameter that declares a property
+  (`constructor(readonly size: number)`) is a member too. Usages of a member include its overrides, and renaming either
   side renames the whole chain, a getter with its setter and an overload with the other ones.
 - **Limits**: no full type checker (no overload resolution beyond argument count, no narrowing, no conditional-type
   evaluation: both branches are tried, and `infer` has no type); untyped JavaScript is typed from initializers, `new`,
@@ -232,7 +233,7 @@ Scala 2 and the common Scala 3 syntax: `.scala`, `.sc`, `.sbt`.
   `new T { … }` naming a type after `extends` / `with`, and for a member the ones overriding or implementing it there
   (`override` is optional; a `def` by its number of parameters, a `val` also for a parameterless `def`).
   Ctrl/Cmd+Click on the name of such a member goes to the one of the nearest supertype. Usages of a member include its
-  overrides, and renaming either side renames the whole chain.
+  overrides, and renaming either side renames the whole chain, a getter with its setter (`size` and `size_=`).
 - **Scala 3**: `enum`, named `given`s, `extension`, `using`, `if … then`, braceless templates and bodies with `end`
   markers; its keywords are contextual, so Scala 2 code using `end` or `given` as names is unaffected.
 - **Limits**: no jars, so the JDK, the Scala library (`String`, `List`, `Option`…) and the Gatling DSL (`exec`, `http`,

@@ -235,6 +235,26 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename from a class below a java class renames the java interface above`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "Api.java",
+                "interface Api { void <ref>run(); }",
+            ),
+            TestFile(
+                "Base.java",
+                "abstract class Base implements Api { public void <ref>run() {} }",
+            ),
+            TestFile(
+                "b.kt",
+                "class C : Base() { override fun <caret>run() {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename from an override renames a java interface and its java classes`() {
         myFixture.checkRename(
             "run",
@@ -268,6 +288,26 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `rename from below a java interface that declares nothing`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "Api.java",
+                "interface Api { void <ref>run(); }",
+            ),
+            TestFile(
+                "Sub.java",
+                "interface Sub extends Api {}",
+            ),
+            TestFile(
+                "b.kt",
+                "interface B { fun <ref>run() }\nclass C : Sub, B { override fun <caret>run() {} }",
+            ),
+        )
+    }
+
+    @Test
     fun `rename from the interface renames the overrides`() {
         myFixture.checkRename(
             "run",
@@ -280,6 +320,26 @@ class KtInheritanceTest : LightJavaCodeInsightFixtureTestCase() {
                 "src/impl/Impl.kt",
                 "package impl\nimport api.Api\nclass Impl : Api { override fun <ref>run() {} }\nfun f(i: Impl) = "
                 + "i.<ref>run()",
+            ),
+        )
+    }
+
+    @Test
+    fun `rename in a sealed java interface leaves the members beside it`() {
+        myFixture.checkRename(
+            "run",
+            "start",
+            TestFile(
+                "Api.java",
+                "sealed interface Api permits Sub {}",
+            ),
+            TestFile(
+                "Sub.java",
+                "non-sealed interface Sub extends Api { void <ref>run(); }",
+            ),
+            TestFile(
+                "b.kt",
+                "class C : Sub { override fun <caret>run() {} }\nclass D : Api { override fun run() {} }",
             ),
         )
     }

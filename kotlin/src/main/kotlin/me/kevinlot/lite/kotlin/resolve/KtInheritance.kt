@@ -56,6 +56,12 @@ class KtOverrideRenameProcessor : LiteOverrideRenameProcessor(
 object KtInheritance : LiteHierarchy(
     KtLibraryOracle,
 ) {
+    /** Not `permits`: it names the subtypes. */
+    private val JAVA_SUPERTYPES = setOf(
+        PsiReferenceList.Role.EXTENDS_LIST,
+        PsiReferenceList.Role.IMPLEMENTS_LIST,
+    )
+
     /** The Kotlin types only: the IDE finds the Java ones. */
     override fun inheritors(
         type: PsiElement,
@@ -73,7 +79,7 @@ object KtInheritance : LiteHierarchy(
         type: PsiElement,
     ): List<PsiElement> {
         val java = user.parent as? PsiReferenceList
-        if (java != null) return listOfNotNull(java.parent as? PsiClass)
+        if (java != null) return listOfNotNull(java.parent as? PsiClass).filter { java.role in JAVA_SUPERTYPES }
         val list = PsiTreeUtil.findFirstParent(
             user,
         ) { it.node?.elementType == E.SUPER_TYPE_LIST } ?: return emptyList()

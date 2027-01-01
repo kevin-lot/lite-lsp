@@ -212,7 +212,7 @@ abstract class LiteOverrideRenameProcessor(
         allRenames: MutableMap<PsiElement, String>,
     ) {
         val family = hierarchy.family(element)
-        family.forEach { allRenames[it] = newName }
+        (family + element).forEach { allRenames[it] = nameOf(it, newName) }
         // a member of another language (a Java interface) has its own overrides to rename
         family
             .filterNot(hierarchy::isMember)
@@ -229,6 +229,14 @@ abstract class LiteOverrideRenameProcessor(
     ): PsiElement? {
         if (LiteHierarchy.isOwn(element)) return element
         return editor?.let(::memberAtCaret)
+    }
+
+    /** The name that [member] gets when its family takes [newName]. */
+    protected open fun nameOf(
+        member: PsiElement,
+        newName: String,
+    ): String {
+        return newName
     }
 
     /** The project's own member whose name holds the caret of [editor]. */
