@@ -146,6 +146,20 @@ class KtSecurityTest : BasePlatformTestCase() {
         }
     }
 
+    /** Each alias doubles the size of the type: without a limit, to compare two types never ends. */
+    @Test
+    fun `aliases that double their argument give an unknown type`() {
+        val aliases = (1..<40).joinToString(
+            "\n",
+        ) { "typealias A$it<T> = A${it - 1}<Pair<T, T>>" }
+        val file = myFixture.configureByText(
+            "a.kt",
+            "class Pair<A, B>\ntypealias A0<T> = Array<T>\n$aliases\n"
+            + "fun Pair<Int, Int>.b() {}\nfun f(a: A39<Int>) { a.b() }",
+        )
+        assertNotEmpty(LiteCorpus.targets("a.kt", file))
+    }
+
     @Test
     fun `aliases that name the next one two times do not double the work`() {
         val aliases = (0..<40).joinToString(

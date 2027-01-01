@@ -315,6 +315,16 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `extension on a value of a type parameter`() {
+        one("open class B\nfun B.<def>go() {}\nfun <T : B> f(x: T) = x.<ref>go()")
+    }
+
+    @Test
+    fun `extension on a value with no known type`() {
+        if (attachStdlib()) unresolved("fun f(xs: java.util.ArrayList<*>) = xs.get(0).<ref>apply { }")
+    }
+
+    @Test
     fun `extension on an array`() {
         one("class B\nfun Array<B>.<def>go() {}\nfun Array<String>.go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
     }
@@ -327,6 +337,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `extension on any type for an array`() {
         one("class B\nfun Any.<def>go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
+    }
+
+    @Test
+    fun `extension on any type for an object`() {
+        one("object A\nfun Any.<def>go() {}\nfun f() = A.<ref>go()")
     }
 
     @Test
@@ -741,6 +756,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `member of any on an object`() {
+        java(
+            "object A\nfun f() = A.<ref>hashCode()",
+            "java.lang.Object.hashCode",
+        )
+    }
+
+    @Test
     fun `member of the type argument of a supertype`() {
         one(
             "class User { val <def>mail = 1 } open class Box<T>(val item: T) class UserBox : Box<User>(User()) fun "
@@ -872,6 +895,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `overload by arity`() {
         one("fun g(a: Int) {} fun <def>g(a: Int, b: Int) {} fun f() = <ref>g(1, 2)")
+    }
+
+    @Test
+    fun `overload by array element type`() {
+        only("class A\nclass B\nfun g(x: Array<A>) {}\nfun <def>g(x: Array<B>) {}\nfun f(xs: Array<B>) = <ref>g(xs)")
     }
 
     @Test
@@ -1499,6 +1527,17 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `value of fold on a result with named arguments`() {
         withStdlib("fun f(r: Result<B>) = r.fold(onFailure = { 1 }, onSuccess = { it.<ref>q })")
+    }
+
+    @Test
+    fun `wildcard of a java method`() {
+        myFixture.addClass(
+            "package p; public class Holder { public java.util.List<? extends String> getItems() { return null; } }",
+        )
+        java(
+            "fun f(h: p.Holder) { for (x in h.items) x.<ref>length }",
+            "java.lang.String.length",
+        )
     }
 
     private fun addNode() {

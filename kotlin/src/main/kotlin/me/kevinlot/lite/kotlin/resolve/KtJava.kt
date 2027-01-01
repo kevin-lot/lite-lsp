@@ -270,22 +270,6 @@ object KtJava {
         return (methods + listOfNotNull(field) + listOfNotNull(nested) + companion).distinct()
     }
 
-    /** Qualified names of [cls] and all its supertypes (for extension receiver matching). */
-    fun supertypeNames(cls: PsiClass): Set<QualifiedName> {
-        val out = LinkedHashSet<QualifiedName>()
-
-        fun walk(c: PsiClass) {
-            val q = qualifiedName(c) ?: return
-            if (!out.add(q)) return
-            c
-                .supers
-                .forEach { walk(it) }
-            jarSupers(c).forEach { walk(it) }
-        }
-        walk(cls)
-        return out
-    }
-
     /**
      * Members the JVM view cannot show (inline-only or mangled names of value classes such as `Result.getOrNull`):
      * found by name in IntelliJ's decompiled Kotlin view of the same class file.

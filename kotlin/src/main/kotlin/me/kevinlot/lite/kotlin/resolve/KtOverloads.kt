@@ -5,15 +5,13 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
-import com.intellij.psi.PsiPrimitiveType
-import com.intellij.psi.PsiType
 import me.kevinlot.lite.core.QualifiedName
+import me.kevinlot.lite.core.TypeHierarchy
 import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
-import me.kevinlot.lite.kotlin.psi.KtClass
 import me.kevinlot.lite.kotlin.psi.KtElement
 import me.kevinlot.lite.kotlin.psi.KtFunction
-import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
+import me.kevinlot.lite.kotlin.types.KtFit
 import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
 
@@ -70,54 +68,15 @@ internal object KtOverloads {
         param: KtTy,
     ): Int? {
         if (arg.isSpread) return ANY
-        if (param is KtTy.Arr && arg.type is KtTy.Cls) return null
-        if (arg.type is KtTy.Arr) return fitsArray(arg.type, param)
-        val expected = param as? KtTy.Cls ?: return ANY
-        val actual = arg.type as? KtTy.Cls ?: return ANY
-        if (actual.decl == expected.decl) return EXACT
-        val kotlin = HashSet<PsiElement>()
-        val java = HashSet<QualifiedName>()
-        KtResolver.supertypes(actual, kotlin, java)
-        val expectedName = KtJava.qualifiedName(expected.decl as? PsiClass)
-        if (expected.decl in kotlin || expectedName in java) return SUBTYPE
-        if (arg.isIntLiteral && expectedName in NARROWER_INTEGERS) return ANY
-        // what the model cannot see (a Kotlin class extending a library one it cannot read) is not a mismatch
-        if (kotlin.any { hasUnknownSupertype(it) }) return ANY
-        return null
-    }
-
-    private fun fitsArray(
-        array: KtTy,
-        param: KtTy,
-    ): Int? {
-        return when (param) {
-            array -> EXACT
-            is KtTy.Arr -> if ((array as? KtTy.Arr)?.isPrimitive == param.isPrimitive) ANY else null
-            is KtTy.Cls -> if ((param.decl as? PsiClass)?.qualifiedName == "java.lang.Object") ANY else null
-            is KtTy.Param,
-            KtTy.Unknown -> ANY
-        }
-    }
-
-    private fun hasUnknownSupertype(decl: PsiElement): Boolean {
-        val refs = (decl as? KtClass)?.superTypeReferences
-            ?: (decl as? KtObjectDeclaration)?.superTypeReferences
-            ?: return false
-        return refs.any { KtTypes.typeOf(it) == KtTy.Unknown }
-    }
-
-    private fun javaType(
-        type: PsiType,
-        place: PsiElement,
-    ): KtTy {
-        return if (type is PsiPrimitiveType) {
-            type
-                .boxedTypeName
-                ?.let { KtJava.findClass(place, QualifiedName(it)) }
-                ?.let { KtTy.Cls(it) }
-                ?: KtTy.Unknown
-        } else {
-            KtTypes.fromPsiType(type, place)
+        return when (param.fit(arg.type)) {
+            KtFit.EXACT -> EXACT
+            KtFit.GENERIC,
+            KtFit.UNKNOWN -> ANY
+            KtFit.NONE -> {
+                val name = KtJava.qualifiedName(param.declaration as? PsiClass)
+                ANY.takeIf { arg.isIntLiteral && name in NARROWER_INTEGERS }
+            }
+            KtFit.SUBTYPE -> SUBTYPE
         }
     }
 
@@ -177,7 +136,7 @@ internal object KtOverloads {
                                     it
                                 }
                             }
-                        val paramType = javaType(type, call)
+                        val paramType = KtTypes.parameterType(type, call)
                         fits(arg, paramType)
                     }
             }
@@ -201,10 +160,10 @@ internal object KtOverloads {
         val expression: PsiElement?,
         val isSpread: Boolean,
     ) {
-        val type: KtTy by lazy { KtTypes.inferType(expression) }
+        val type: TypeHierarchy<KtTy> by lazy { TypeHierarchy(KtTypes.inferType(expression)) }
         val isIntLiteral: Boolean
             get() {
-                return expression?.node?.elementType == E.INTEGER_CONSTANT && type != KtTy.Unknown
+                return expression?.node?.elementType == E.INTEGER_CONSTANT && type.type != KtTy.Unknown
             }
     }
 }

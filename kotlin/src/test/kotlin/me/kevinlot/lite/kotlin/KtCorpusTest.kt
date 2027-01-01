@@ -71,7 +71,7 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
         return JAVA_21
     }
 
-    /** Dev tool: LITE_KOTLIN_PROJECT=<dir> loads all its .kt files together (read-only) and lists unresolved names. */
+    /** Dev tool: LITE_KOTLIN_PROJECT=<dir> loads all its .kt files (read-only), lists unresolved names. */
     @Test
     fun `whole project`() {
         val dir = System
@@ -97,6 +97,12 @@ class KtCorpusTest : LightJavaCodeInsightFixtureTestCase() {
             it.name,
         ) }
         val added = files.map { myFixture.addFileToProject(it.relativeTo(dir).path, it.readText()) }
+        LiteCorpus.writeTargets(
+            "LITE_KOTLIN_TARGETS",
+        ) { added.flatMap { LiteCorpus.targets(
+            it.virtualFile.path,
+            project.psiOf(it.virtualFile),
+        ) } }
         val report = CorpusReport("kotlin project ${dir.name}, ${jars.size} jars")
         for (f in added) {
             val psi = project.psiOf(f.virtualFile)
