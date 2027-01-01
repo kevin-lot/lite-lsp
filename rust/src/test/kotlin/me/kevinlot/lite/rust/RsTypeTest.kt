@@ -33,6 +33,7 @@ class RsTypeTest : BasePlatformTestCase() {
         trait Future { type Output; }
         trait Index<I> { type Output; }
         trait IntoIterator { type Item; type IntoIter: Iterator<Item = Self::Item>; fn into_iter(self) -> Self::IntoIter; }
+        trait Sub<Rhs = Self> { type Output; }
         trait Iterator {
             type Item;
             fn collect<B: FromIterator<Self::Item>>(self) -> B { todo!() }
@@ -110,6 +111,17 @@ class RsTypeTest : BasePlatformTestCase() {
                 trait T {}
                 impl dyn T { fn <def>m(&self) {} }
                 fn f(a: Box<dyn T>) { a.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `a break of the outer loop`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { 'b: loop { let a = loop { if c { break 'b; } break A { v: 1 }; }; a.<ref>m(); } }
             """,
         )
     }
@@ -245,6 +257,18 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a closure with a return of an async block`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn run<R>(f: impl FnOnce() -> R) -> R { f() }
+                fn main() { run(|| { let t = async { return 1; }; return A { v: 1 }; }).<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `a collection that the code names with an underscore`() {
         typed(
             """
@@ -341,6 +365,17 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a loop in a loop with a label`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let a = 'a: loop { let b = loop { break 'a A { v: 1 }; break 1; }; }; a.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `a loop on a reference to a vector`() {
         typed(
             """
@@ -363,6 +398,17 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a loop with a label`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let a = 'a: loop { loop { break 'a A { v: 1 }; } }; a.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `a loop with an index`() {
         typed(
             """
@@ -380,6 +426,17 @@ class RsTypeTest : BasePlatformTestCase() {
                 struct A { v: u8 }
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 fn main() { let a = match c { 1 => return, _ => A { v: 1 } }; a.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `a match with a condition`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let o: Option<A> = None; let a = match o { Some(z) if z.v == 1 => z, _ => return }; a.<ref>m(); }
             """,
         )
     }
@@ -538,6 +595,17 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a slice at a computed index`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let v: &[A] = x; let i = 1; v[i + 1].<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `a static`() {
         typed(
             """
@@ -563,6 +631,19 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a text and another one`() {
+        typed(
+            """
+                struct String;
+                impl Deref for String { type Target = str; }
+                impl Add<&str> for String { type Output = String; fn add(self, o: &str) -> String { self } }
+                impl String { fn <def>m(&self) {} }
+                fn f(s: String) { (s + "a").<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `a trait with an argument`() {
         typed(
             """
@@ -570,6 +651,19 @@ class RsTypeTest : BasePlatformTestCase() {
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 trait G<T> { fn g(&self) -> T; }
                 fn f(x: &dyn G<A>) { x.g().<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `a type argument after a constant`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                const N: usize = 1;
+                struct W<const M: usize, T> { a: T }
+                fn main() { let w: W<N, A> = x; w.a.<ref>m(); }
             """,
         )
     }
@@ -592,6 +686,19 @@ class RsTypeTest : BasePlatformTestCase() {
                 struct A { v: u8 }
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 fn main() { vec![A { v: 1 }].first().unwrap().<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `a written type argument after a constant`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                const N: usize = 1;
+                fn make<const M: usize, T>() -> T { todo!() }
+                fn main() { make::<N, A>().<ref>m(); }
             """,
         )
     }
@@ -676,6 +783,17 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `an async block with a return`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let a = async { if c { return A { v: 1 }; } todo!() }; a.await.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
     fun `an async function`() {
         typed(
             """
@@ -732,6 +850,34 @@ class RsTypeTest : BasePlatformTestCase() {
                 struct A { v: u8 }
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 fn f(a: N, b: N) { (a + b).<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `an operator with another operand`() {
+        typed(
+            """
+                struct N;
+                struct D;
+                impl D { fn <def>x(&self) {} }
+                impl Sub<D> for N { type Output = N; }
+                impl Sub<N> for N { type Output = D; }
+                fn f(a: N, b: N) { (a - b).<ref>x(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `an operator with the default operand`() {
+        typed(
+            """
+                struct N;
+                struct D;
+                impl D { fn <def>x(&self) {} }
+                impl Sub for N { type Output = N; }
+                impl Sub<D> for N { type Output = D; }
+                fn f(a: N, d: D) { (a - d).<ref>x(); }
             """,
         )
     }

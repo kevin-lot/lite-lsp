@@ -293,6 +293,16 @@ class RsCargoTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `dependency that the root renames has its new name in a module`() {
+        val t = setup("extern crate my_dep as dep; mod a { use dep::model::<ref>Thing; }")
+        assertTarget(
+            t,
+            "registry/my-dep/src/model.rs",
+            "Thing",
+        )
+    }
+
+    @Test
     fun `metadata that is not JSON is a failure`() {
         assertTrue(CargoProjects.parseMetadata("error: no manifest", null) is Outcome.Err)
     }

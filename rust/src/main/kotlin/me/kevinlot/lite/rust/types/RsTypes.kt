@@ -39,6 +39,7 @@ object RsTypes {
 
     private val ALIAS_GUARD = RecursionGuard(maxRuns = 1_000)
     private val CHAIN = LiteChain { it.child(RS_EXPRS).takeIf { _ -> it.isAny(LINKS) } }
+    private val GENERICS = TokenSet.create(E.CONST_PARAMETER, E.TYPE_PARAMETER)
     private val LINKS = TokenSet.create(
         E.CALL_EXPR,
         E.CAST_EXPR,
@@ -89,6 +90,28 @@ object RsTypes {
     private val UNIT = RsType.Tuple(emptyList())
     private val WRITTEN_KEY = Key.create<CachedValue<RsType>>("lite.rs.writtenType")
 
+    /**
+     * What `<A, B>` after the name [node] gives to the type parameters of [owner]. A constant has a place too, and the
+     * `N` of `Grid<N, A>` looks like a type.
+     */
+    fun arguments(
+        owner: PsiElement,
+        node: PsiElement,
+        given: TypeBindings<RsType> = TypeBindings(),
+    ): List<RsType> {
+        val parameters = owner
+            .child(E.TYPE_PARAMETER_LIST)
+            ?.children(GENERICS)
+            .orEmpty()
+        return node
+            .child(E.TYPE_ARGUMENT_LIST)
+            ?.children(TokenSet.orSet(RS_EXPRS, RS_TYPES))
+            .orEmpty()
+            .zip(parameters)
+            .filter { (_, parameter) -> parameter.isA(E.TYPE_PARAMETER) }
+            .map { (argument, _) -> written(argument, given) }
+    }
+
     /** What [owner], a type parameter, a trait or an associated type, must have. */
     fun bounds(
         owner: PsiElement,
@@ -129,7 +152,7 @@ object RsTypes {
             val item = itemOf(target ?: return RsType.Unknown) ?: return RsType.Unknown
             // `Option::<A>::None`, or `None::<A>`
             val arguments = listOfNotNull(path, path.qualifier)
-                .map { arguments(it, TypeBindings()) }
+                .map { arguments(item, it) }
                 .firstOrNull { it.isNotEmpty() }
                 .orEmpty()
             val qualified = path
@@ -231,7 +254,10 @@ object RsTypes {
             .firstOrNull { it.isA(E.TRAIT_ITEM) }
             ?: return null
         val list = path.child(E.TYPE_ARGUMENT_LIST)
-        val arguments = TypeBindings.of(parameters(item), arguments(path, given))
+        val arguments = TypeBindings.of(
+            parameters(item),
+            arguments(item, path, given),
+        )
         val aliases = list
             ?.children(E.ASSOC_TYPE_BINDING)
             .orEmpty()
@@ -299,17 +325,6 @@ object RsTypes {
                 .filter(seen::add)
         }
         return null
-    }
-
-    private fun arguments(
-        path: RsPath,
-        given: TypeBindings<RsType>,
-    ): List<RsType> {
-        return path
-            .child(E.TYPE_ARGUMENT_LIST)
-            ?.children(RS_TYPES)
-            .orEmpty()
-            .map { written(it, given) }
     }
 
     /** What an operator gives: a `bool`, a range, or the `Output` of the trait of the operator. */
@@ -391,20 +406,8 @@ object RsTypes {
         val written = closure.child(E.RET_TYPE)
         return RsType.Function(
             parameters,
-            if (written == null) closureResult(closure) else writtenIn(written),
+            if (written == null) returned(closure, ofChild(closure)) else writtenIn(written),
         )
-    }
-
-    /** What [closure] gives: its value, or the one of a `return` in it. */
-    private fun closureResult(closure: PsiElement): RsType {
-        val value = ofChild(closure)
-        if (value.isKnown && value != RsType.Never) return value
-        val returned = jumps(
-            closure,
-            T.kw("return"),
-            isInLoops = true,
-        ).map(::ofChild)
-        return branches(sequenceOf(value) + returned)
     }
 
     private fun function(
@@ -425,10 +428,10 @@ object RsTypes {
             .children(RS_EXPRS)
             .takeIf { it.size == 2 }
             ?: return RsType.Unknown
-        val isRange = (of(index) as? RsType.Adt)
+        val isRange = RANGES.keys.any { index.child(it) != null } || (of(index) as? RsType.Adt)
             ?.item
             ?.name
-            ?.startsWith("Range") == true || index.isA(E.EXPR)
+            ?.startsWith("Range") == true
         return of(indexed)
             .derefs
             .firstNotNullOfOrNull { type ->
@@ -450,7 +453,7 @@ object RsTypes {
                     .child(T.SOFT_KEYWORD)
                     ?.text
                 when (word) {
-                    "async" -> RsType.Future(type)
+                    "async" -> RsType.Future(returned(expression, type))
                     null -> type
                     else -> RsType.Unknown
                 }
@@ -495,11 +498,15 @@ object RsTypes {
         }
     }
 
-    /** The `break` or `return` ([keyword]) in [node], without the ones of a closure, a function or a loop in it. */
+    /**
+     * The `break` or `return` ([keyword]) in [node], without the ones of a closure, a function or an `async` block in
+     * it. A `break` in an inner loop must have the [label].
+     */
     private fun jumps(
         node: PsiElement?,
         keyword: IElementType,
-        isInLoops: Boolean,
+        label: String? = null,
+        isInner: Boolean = false,
     ): Sequence<PsiElement> {
         return node
             ?.children
@@ -507,17 +514,34 @@ object RsTypes {
             .asSequence()
             .flatMap { child ->
                 val isLoop = child.isA(E.FOR_EXPR) || child.isA(E.WHILE_EXPR) || child.child(T.kw("loop")) != null
+                val isAsync = child
+                    .takeIf { it.isA(E.BLOCK_EXPR) }
+                    ?.child(T.SOFT_KEYWORD)
+                    ?.text == "async"
                 when {
-                    child.isA(E.EXPR) && child.firstChild.isA(keyword) -> sequenceOf(child)
-                    child.isA(E.FUNCTION) || child.isA(E.LAMBDA_EXPR) || (isLoop && !isInLoops) -> emptySequence()
-                    else -> jumps(child, keyword, isInLoops)
+                    child.isA(E.EXPR) && child.firstChild.isA(keyword) -> {
+                        val target = child
+                            .child(T.LIFETIME)
+                            ?.text
+                        val isWanted = when {
+                            keyword == T.kw("return") -> true
+                            target == null -> !isInner
+                            else -> target == label
+                        }
+                        if (isWanted) sequenceOf(child) else emptySequence()
+                    }
+                    child.isA(E.FUNCTION) || child.isA(E.LAMBDA_EXPR) || isAsync -> emptySequence()
+                    else -> jumps(child, keyword, label, isInner || isLoop)
                 }
             }
     }
 
     private fun literal(literal: PsiElement): RsType {
         val text = literal.text
-        val suffix = PRIMITIVES.firstOrNull { it != "str" && text.endsWith(it) }
+        // the `f32` of `0x1f32` is a part of the number
+        val suffix = PRIMITIVES.firstOrNull {
+            it != "str" && text.endsWith(it) && !(text.startsWith("0x") && it.startsWith("f"))
+        }
         return when (literal.firstChild?.elementType) {
             T.BOOLEAN -> RsType.Prim("bool")
             T.BYTE -> RsType.Prim("u8")
@@ -595,14 +619,14 @@ object RsTypes {
             E.ENUM_ITEM,
             E.STRUCT_ITEM -> adt(
                 target as RsNamedElement,
-                arguments(path, given),
+                arguments(target, path, given),
                 isWritten = path.parent.isA(E.PATH_TYPE),
             )
             E.TRAIT_ITEM -> trait(path, given)?.let { RsType.Traits(listOf(it)) } ?: RsType.Unknown
             E.TYPE_ALIAS -> {
                 val arguments = TypeBindings.of(
                     parameters(target),
-                    arguments(path, given),
+                    arguments(target, path, given),
                 )
                 ALIAS_GUARD.run(
                     RsType.Unknown,
@@ -622,7 +646,11 @@ object RsTypes {
         operands: List<PsiElement>,
     ): RsType {
         val types = operands.map(::of)
-        val numbers = types.map { type -> type.derefs.last() as? RsType.Prim }
+        val numbers = types.map { type ->
+            generateSequence(type) { (it as? RsType.Ref)?.inner }
+                .last()
+                .takeIf { it is RsType.Prim && it.name != "str" }
+        }
         if (numbers.size == 2 && numbers.all { it != null }) {
             // `1 + a`: the other operand gives the type of a number without one
             return numbers
@@ -631,15 +659,34 @@ object RsTypes {
                 ?.value
                 ?: numbers.firstNotNullOf { it }
         }
-        return types
-            .firstOrNull()
-            ?.associated(OPERATORS.getValue(operator), "Output")
+        val own = types.firstOrNull() ?: return RsType.Unknown
+        val trait = OPERATORS.getValue(operator)
+        val given = own
+            .impls(operands.first())
+            .filter { it.traitName == trait }
+            .mapNotNull { it.traitFor(own) }
+        if (given.isEmpty()) return own.associated(trait, "Output") ?: RsType.Unknown
+        // `Instant - Instant` and `Instant - Duration` have two results; a `&String` can be the `&str` of the trait
+        return given
+            .filter { type ->
+                val operand = parameters(type.item)
+                    .firstOrNull()
+                    ?.let { type.bindings[it] }
+                operand == null || types.size < 2 || operand.admits(types[1])
+            }
+            .ifEmpty { given }
+            .mapNotNull { it.value("Output") }
+            .distinct()
+            .singleOrNull()
             ?: RsType.Unknown
     }
 
     /** What has the common node `EXPR`: an operator, a jump or a `loop`. */
     private fun other(expression: PsiElement): RsType {
         val tokens = generateSequence(expression.firstChild) { it.nextSibling }
+        val label = expression
+            .child(T.LIFETIME)
+            ?.text
         val first = tokens.firstOrNull { !it.isA(T.LIFETIME) && !it.isA(T.COLON) && it.text.isNotBlank() }
         return when (first?.elementType) {
             T.kw("break"),
@@ -649,7 +696,7 @@ object RsTypes {
                 val value = jumps(
                     expression.child(E.BLOCK),
                     T.kw("break"),
-                    isInLoops = false,
+                    label,
                 )
                     .firstOrNull()
                     ?: return RsType.Never
@@ -712,7 +759,7 @@ object RsTypes {
             ?.let { it.textOffset > operator.textOffset } != false
         val name = when {
             limits.isEmpty() -> "RangeFull"
-            isOpenStart -> "RangeTo"
+            isOpenStart -> if (operator.isA(T.op("..="))) "RangeToInclusive" else "RangeTo"
             limits.size == 1 -> "RangeFrom"
             else -> RANGES.getValue(operator.elementType ?: T.op(".."))
         }
@@ -755,6 +802,15 @@ object RsTypes {
             E.UNIT_TYPE -> UNIT
             else -> RsType.Unknown
         }
+    }
+
+    /** What [node], a closure or an `async` block, gives: its [value], or the one of a `return` in it. */
+    private fun returned(
+        node: PsiElement,
+        value: RsType,
+    ): RsType {
+        if (value.isKnown && value != RsType.Never) return value
+        return branches(sequenceOf(value) + jumps(node, T.kw("return")).map(::ofChild))
     }
 
     /** `Self` at [place]: [given] has it in a trait, as what the trait itself stands for. */

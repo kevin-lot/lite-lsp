@@ -6,7 +6,6 @@ import me.kevinlot.lite.core.isA
 import me.kevinlot.lite.rust.lexer.RsTokens as T
 import me.kevinlot.lite.rust.parser.RsElementTypes as E
 import me.kevinlot.lite.rust.psi.RS_EXPRS
-import me.kevinlot.lite.rust.psi.RS_TYPES
 import me.kevinlot.lite.rust.psi.RsMethodCall
 import me.kevinlot.lite.rust.psi.RsPath
 import me.kevinlot.lite.rust.psi.RsStructLiteralField
@@ -233,11 +232,7 @@ object RsCalls {
         path: RsPath,
     ): RsSignature {
         val own = RsTypes.parameters(function)
-        val written = path
-            .child(E.TYPE_ARGUMENT_LIST)
-            ?.children(RS_TYPES)
-            .orEmpty()
-            .map { RsTypes.written(it) }
+        val written = RsTypes.arguments(function, path)
         val given = TypeBindings
             .of(own, written)
             .known()
@@ -367,11 +362,7 @@ object RsCalls {
         val name = call.nameElement?.text ?: return null
         val method = methods(receiver, name, call).firstOrNull() ?: return null
         val own = RsTypes.parameters(method.declaration)
-        val written = call
-            .child(E.TYPE_ARGUMENT_LIST)
-            ?.children(RS_TYPES)
-            .orEmpty()
-            .map { RsTypes.written(it) }
+        val written = RsTypes.arguments(method.declaration, call)
         return RsSignature(
             method.declaration,
             method.bindings + TypeBindings.of(own, written).known(),

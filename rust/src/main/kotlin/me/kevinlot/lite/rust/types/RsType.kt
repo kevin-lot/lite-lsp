@@ -41,8 +41,10 @@ sealed class RsType : LiteType<RsType> {
     override val declaration: PsiElement? = null
     override val size: Long = 1
 
-    /** This type, then what each `*` gives: where Rust looks for a member. */
-    val derefs: List<RsType> by lazy {
+    /** This type, then what each `*` gives: where Rust looks for a member. With a lock, two threads could block. */
+    val derefs: List<RsType> by lazy(
+        LazyThreadSafetyMode.PUBLICATION,
+    ) {
         val found = mutableListOf<RsType>()
         var next: RsType? = this
         while (next != null && found.size < MAX_DEREF && next !in found) {
@@ -205,7 +207,9 @@ sealed class RsType : LiteType<RsType> {
         val item: RsNamedElement,
         val arguments: List<RsType>,
     ) : RsType() {
-        override val bindings: TypeBindings<RsType> by lazy { TypeBindings.of(RsTypes.parameters(item), arguments) }
+        override val bindings: TypeBindings<RsType> by lazy(
+            LazyThreadSafetyMode.PUBLICATION,
+        ) { TypeBindings.of(RsTypes.parameters(item), arguments) }
         override val declaration: PsiElement = item
         override val isComplete = arguments.all { it.isComplete }
         override val size = 1 + arguments.sumOf { it.size }
