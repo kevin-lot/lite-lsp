@@ -230,6 +230,23 @@ object KtTypes {
             ?: KtTy.Unknown
     }
 
+    /** The `this` that [scope] gives to the code inside it, or null when it gives none. */
+    fun receiverOf(scope: PsiElement): KtTy? {
+        return when {
+            scope.node.elementType == E.FUNCTION_LITERAL -> lambdaThis(scope as KtElement)
+            scope is KtFunction -> scope.receiverTypeReference?.let { typeOf(it) }
+            scope is KtProperty -> scope.receiverTypeReference?.let { typeOf(it) }
+            scope is KtClass -> {
+                val ownParameters = scope
+                    .typeParameters
+                    .map { KtTy.Param(it) }
+                KtTy.Cls(scope, ownParameters)
+            }
+            scope is KtObjectDeclaration -> KtTy.Cls(scope)
+            else -> null
+        }
+    }
+
     fun returnType(
         fn: KtFunction,
         subst: TypeBindings<KtTy> = TypeBindings(),
@@ -267,23 +284,10 @@ object KtTypes {
 
     /** Implicit receiver inside `x.apply { }`, `with(x) { }`, `fun T.ext()` or a class body. */
     fun thisType(place: PsiElement): KtTy {
-        var e: PsiElement? = place.parent
-        while (e != null && e !is PsiFile) {
-            when {
-                e.node.elementType == E.FUNCTION_LITERAL ->
-                    lambdaThis(e as KtElement)?.let { return it }
-                e is KtFunction && e.receiverTypeReference != null -> return typeOf(e.receiverTypeReference)
-                e is KtClass -> {
-                    val ownParameters = e
-                        .typeParameters
-                        .map { KtTy.Param(it) }
-                    return KtTy.Cls(e, ownParameters)
-                }
-                e is KtObjectDeclaration -> return KtTy.Cls(e)
-            }
-            e = e.parent
-        }
-        return KtTy.Unknown
+        return generateSequence(place.parent) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .firstNotNullOfOrNull { receiverOf(it) }
+            ?: KtTy.Unknown
     }
 
     fun typeOf(

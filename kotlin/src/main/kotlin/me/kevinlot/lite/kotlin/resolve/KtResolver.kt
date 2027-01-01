@@ -487,7 +487,7 @@ object KtResolver {
             .orEmpty()
         val near = listOfNotNull(file?.let { KtFiles.packageName(it) }) + starImports(place)
 
-        fun inSources(found: List<KtNamedDeclaration>): List<PsiElement> {
+        fun inSources(found: List<PsiElement>): List<PsiElement> {
             return found.filter { decl ->
                 val receiverRef = (decl as? KtFunction)?.receiverTypeReference
                     ?: (decl as? KtProperty)?.receiverTypeReference
@@ -514,7 +514,11 @@ object KtResolver {
                     .isCertain
             }
         }
-        return inSources(imported.flatMap { KtFiles.topLevelInPackage(place, it.owner, it.name) })
+        return extensionsAround(place, name, call)
+            .map { inSources(it) }
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
+            .ifEmpty { inSources(imported.flatMap { importedSources(place, it, call) }) }
             .ifEmpty { imported.flatMap { inLibraries(listOf(it.owner), it.name) } }
             .ifEmpty { inSources(near.flatMap { KtFiles.topLevelInPackage(place, it, name) }) }
             .ifEmpty { inLibraries(
@@ -523,6 +527,31 @@ object KtResolver {
             ) }
             // the code can miss an import
             .ifEmpty { inSources(KtFiles.topLevelNamed(place, name)) }
+    }
+
+    /** What the blocks, the classes and the implicit receivers around [place] declare as [name], the nearest first. */
+    private fun extensionsAround(
+        place: PsiElement,
+        name: String,
+        call: Boolean,
+    ): Sequence<List<PsiElement>> {
+        return generateSequence(place) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .flatMap { scope ->
+                if (scope.node.elementType == E.BLOCK) {
+                    return@flatMap sequenceOf(scope.children.filter { it is KtNamedDeclaration && it.name == name })
+                }
+                val self = KtTypes.receiverOf(scope) ?: return@flatMap emptySequence()
+                val members = TypeHierarchy(self)
+                    .types
+                    .asSequence()
+                    .mapNotNull { it.declaration }
+                    .map { ownMembers(it, name, call, place) }
+                val companion = (scope as? KtClass)
+                    ?.let { companionMembers(it, name, call) }
+                    .orEmpty()
+                members + sequenceOf(companion)
+            }
     }
 
     private fun fileScope(
@@ -616,6 +645,17 @@ object KtResolver {
         }
         val candidates = fitting.ifEmpty { targets }
         return KtOverloads.byArgumentTypes(candidates, call)
+    }
+
+    /** The sources that the import of [path] names: of its package, or of its object. */
+    private fun importedSources(
+        place: PsiElement,
+        path: QualifiedName,
+        call: Boolean,
+    ): List<PsiElement> {
+        val members = kotlinClassNamespace(place, path.owner.asQualifiedName())
+            .flatMap { namespaceMember(it, path.name, place, call) }
+        return KtFiles.topLevelInPackage(place, path.owner, path.name) + members
     }
 
     private fun imports(file: KtFile): Imports {

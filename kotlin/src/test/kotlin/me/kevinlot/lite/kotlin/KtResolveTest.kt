@@ -371,8 +371,56 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `extension declared in a block`() {
+        one("fun f(s: String) { fun String.<def>x() = 1; s.<ref>x() }")
+    }
+
+    @Test
+    fun `extension declared in a supertype`() {
+        one("open class B { fun String.<def>x() = 1 }\nclass A : B() { fun x() = 2\nfun f(s: String) = s.<ref>x() }")
+    }
+
+    @Test
+    fun `extension declared in the class`() {
+        one("class A { fun String.<def>x() = 1\nfun f(s: String) = s.<ref>x() }")
+    }
+
+    @Test
+    fun `extension declared in the companion object`() {
+        one("class A { companion object { fun String.<def>x() = 1 }\nfun f(s: String) = s.<ref>x() }")
+    }
+
+    @Test
+    fun `extension declared in the implicit receiver`() {
+        one("class A { fun String.<def>x() = 1 }\nfun f(a: A, s: String) = with(a) { s.<ref>x() }")
+    }
+
+    @Test
     fun `extension function`() {
         one("class A fun A.<def>ext() {} fun f(a: A) = a.<ref>ext()")
+    }
+
+    @Test
+    fun `extension imported from an object`() {
+        check(
+            TestFile(
+                "a/a.kt",
+                "package a\nobject O { fun String.<def>go() = 1 }",
+            ),
+            TestFile(
+                "b/main.kt",
+                "package b\nimport a.O.go\nfun f(s: String) = s.<ref>go()",
+            ),
+        )
+    }
+
+    @Test
+    fun `extension of a class that the code is not in`() {
+        val targets = resolve.targets(TestFile(
+            "main.kt",
+            "class A { fun String.x() = 1 }\nfun f(s: String) = s.<ref>x()",
+        ))
+        assertEmpty(targets)
     }
 
     @Test
@@ -492,6 +540,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `extension on supertype`() {
         one("open class B class A : B() fun B.<def>ext() {} fun f(a: A) = a.<ref>ext()")
+    }
+
+    @Test
+    fun `extension property declared in the class`() {
+        one("class A { val String.<def>x get() = 1\nfun f(s: String) = s.<ref>x }")
     }
 
     @Test
@@ -1720,6 +1773,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `this in extension`() {
         one("class A { val <def>p = 1 } fun A.ext() = <ref>p")
+    }
+
+    @Test
+    fun `this in the getter of an extension property`() {
+        one("class A { val b = 1 }\nval A.<def>c get() = 1\nval A.d get() = this.<ref>c")
     }
 
     @Test
