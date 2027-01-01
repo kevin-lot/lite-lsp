@@ -417,6 +417,16 @@ object RsTypes {
         )
     }
 
+    /** The type of the elements between the brackets of [list]. */
+    private fun elements(list: PsiElement?): RsType {
+        val values = list
+            ?.children(RS_EXPRS)
+            .orEmpty()
+        // the `2` of `[a; 2]` is not an element
+        if (values.isEmpty() || list?.child(T.SEMI) != null) return of(values.firstOrNull())
+        return branches(values.asSequence().map(::of))
+    }
+
     /** [given], with the default of each one of [parameters] that it does not have. One can name the ones before. */
     private fun filled(
         parameters: List<PsiElement>,
@@ -470,7 +480,7 @@ object RsTypes {
 
     private fun infer(expression: PsiElement): RsType {
         return when (expression.elementType) {
-            E.ARRAY_EXPR -> RsType.Slice(ofChild(expression))
+            E.ARRAY_EXPR -> RsType.Slice(elements(expression))
             E.BLOCK_EXPR -> {
                 val label = expression
                     .child(T.LIFETIME)
@@ -600,7 +610,7 @@ object RsTypes {
             "vec" -> std(
                 "Vec",
                 call,
-                ofChild(call.child(E.VEC_MACRO_ARGUMENT)),
+                elements(call.child(E.VEC_MACRO_ARGUMENT)),
             )
             else -> RsType.Unknown
         }

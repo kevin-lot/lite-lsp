@@ -677,6 +677,19 @@ class RsTypeTest : BasePlatformTestCase() {
     }
 
     @Test
+    fun `a repeated element`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn m(&self) -> A { A { v: 1 } } }
+                struct B;
+                impl B { fn <def>x(&self) {} }
+                fn main() { let x = B; let v = [x; A { v: 1 }]; v[0].<ref>x(); }
+            """,
+        )
+    }
+
+    @Test
     fun `a slice at a computed index`() {
         typed(
             """
@@ -1061,6 +1074,28 @@ class RsTypeTest : BasePlatformTestCase() {
                 struct A { v: u8 }
                 impl A { fn <def>m(&self) -> A { A { v: 1 } } }
                 fn main() { let b = Arc::new(A { v: 1 }); b.<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `the second element of a vector`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let v = vec![None, Some(A { v: 1 })]; v[0].unwrap().<ref>m(); }
+            """,
+        )
+    }
+
+    @Test
+    fun `the second element of an array`() {
+        typed(
+            """
+                struct A { v: u8 }
+                impl A { fn <def>m(&self) -> A { A { v: 1 } } }
+                fn main() { let v = [None, Some(A { v: 1 })]; v[0].unwrap().<ref>m(); }
             """,
         )
     }
