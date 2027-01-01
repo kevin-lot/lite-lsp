@@ -76,7 +76,7 @@ dependencies {
     constraints {
         "testUiImplementation"("at.yawk.lz4:lz4-java:1.17.1")
         "testUiImplementation"("com.fasterxml.jackson.core:jackson-databind:2.23.1")
-        "testUiImplementation"("com.google.guava:guava:33.7.2-jre")
+        "testUiImplementation"("com.google.guava:guava:33.8.0-jre")
         "testUiImplementation"("io.opentelemetry:opentelemetry-api:1.67.0")
         "testUiImplementation"("tools.jackson.core:jackson-databind:3.2.3")
     }
