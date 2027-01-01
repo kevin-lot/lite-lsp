@@ -1,14 +1,12 @@
 package me.kevinlot.lite.kotlin.resolve
 
 import com.intellij.openapi.util.Key
-import com.intellij.psi.PsiArrayType
 import com.intellij.psi.PsiClass
-import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiPackage
-import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiTypeParameter
 import com.intellij.psi.util.CachedValue
 import com.intellij.psi.util.MethodSignatureUtil
@@ -16,6 +14,7 @@ import com.intellij.psi.util.PsiTreeUtil
 import me.kevinlot.lite.core.PackageName
 import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.RecursionGuard
+import me.kevinlot.lite.core.TypeHierarchy
 import me.kevinlot.lite.kotlin.KtFile
 import me.kevinlot.lite.kotlin.lexer.KtTokens as T
 import me.kevinlot.lite.kotlin.parser.KtElementTypes as E
@@ -64,6 +63,14 @@ object KtResolver {
     private val RESOLVE_KEY = Key.create<CachedValue<List<PsiElement>>>("lite.kt.resolve")
     private val IMPORTS_KEY = Key.create<CachedValue<Imports>>("lite.kt.imports")
 
+    private val ALIAS_GUARD = RecursionGuard()
+
+    private val FUNCTION_VALUES = setOf(
+        E.CALLABLE_REFERENCE_EXPRESSION,
+        E.FUN,
+        E.LAMBDA_EXPRESSION,
+    )
+
     /** `f(x = 1)`, `@Tag(x = 1)` and `: Base(x = 1)` all take named arguments. */
     private val ARGUMENT_OWNERS = setOf(
         E.ANNOTATION_ENTRY,
@@ -88,7 +95,7 @@ object KtResolver {
 
     /**
      * Scopes from [place] outward: block locals, lambda parameters, receivers, `for`/`catch`/`when` variables,
-     * parameters, members. Then the file: top level, imports, same package, default imports.
+     * parameters, members. Then the file: top level, imports, same package. Then the library.
      */
     fun lexical(
         name: String,
@@ -98,17 +105,37 @@ object KtResolver {
     ): List<PsiElement> {
         var prev: PsiElement = place
         var cur: PsiElement? = place.parent
+        var libraryExtensions: List<PsiElement> = emptyList()
+
+        // `run` of the file wins over the one that the library has for the `this` around, a value `run` does not
+        fun orLibrary(found: List<PsiElement>): List<PsiElement> {
+            if (libraryExtensions.isEmpty()) return found
+            return found
+                .filter { !isExtension(it) && (!call || isCallable(it, place)) }
+                .ifEmpty { libraryExtensions }
+        }
         while (cur != null) {
             val found: List<PsiElement> = when {
-                cur is KtFile -> return fileScope(cur, name, call, typeOnly, place)
+                cur is KtFile -> {
+                    return orLibrary(fileScope(
+                        cur,
+                        name,
+                        call,
+                        typeOnly,
+                        place,
+                    ))
+                        .ifEmpty { defaultImports(name, call, typeOnly, place) }
+                }
                 typeOnly -> typeScope(cur, prev, name)
                 else -> valueScope(cur, prev, name, call, place)
             }
-            if (found.isNotEmpty()) return found
+            val isLibrary = found.all { it is PsiMethod && KtJava.extensionReceiver(it) != null }
+            if (!isLibrary) return orLibrary(found)
+            libraryExtensions = libraryExtensions.ifEmpty { found }
             prev = cur
             cur = cur.parent
         }
-        return emptyList()
+        return libraryExtensions
     }
 
     /** Members reachable through a namespace (no instance needed). */
@@ -129,6 +156,7 @@ object KtResolver {
                     KtFiles.topLevelInPackage(place, ns.name, name)
                     + listOfNotNull(cls)
                     + KtJava.facadeFunctions(place, listOf(ns.name), name)
+                    + KtJava.facadeProperties(place, listOf(ns.name), name)
                     + listOfNotNull(pkg)
                 )
             }
@@ -139,12 +167,8 @@ object KtResolver {
                     is KtTypeAlias -> {
                         KtTypes
                             .typeOf(d.typeReference)
-                            .let { t -> (t as? KtTy.Cls)?.decl?.let { namespaceMember(
-                                Namespace.Decl(it),
-                                name,
-                                place,
-                                call,
-                            ) } }
+                            .declaration
+                            ?.let { namespaceMember(Namespace.Decl(it), name, place, call) }
                             .orEmpty()
                     }
                     is PsiClass -> KtJava.staticMembers(d, name)
@@ -227,6 +251,7 @@ object KtResolver {
                     call = false,
                 ) }
             out += KtJava.facadeFunctions(place, listOf(pkg), last)
+            out += KtJava.facadeProperties(place, listOf(pkg), last)
             out += kotlinClassNamespace(place, pkg.asQualifiedName())
                 .flatMap { namespaceMember(it, last, place, call = false) }
         }
@@ -244,40 +269,6 @@ object KtResolver {
         collectMembers(ty, name, call, place, HashSet(), own)
         if (own.isNotEmpty()) return own
         return extensions(ty, name, call, place)
-    }
-
-    /** The Kotlin declarations and the Java class names [ty] is a subtype of (itself included). */
-    internal fun supertypes(
-        ty: KtTy,
-        kotlin: MutableSet<PsiElement>,
-        java: MutableSet<QualifiedName>,
-    ) {
-        if (ty is KtTy.Arr) java += QualifiedName("java.lang.Object")
-        val cls = ty as? KtTy.Cls ?: return
-        when (val d = cls.decl) {
-            is KtClass -> {
-                if (kotlin.add(d)) {
-                    d
-                        .superTypeReferences
-                        .forEach {
-                            val superType = KtTypes.typeOf(it)
-                            supertypes(superType, kotlin, java)
-                        }
-                    java += QualifiedName("java.lang.Object")
-                }
-            }
-            is KtObjectDeclaration -> {
-                if (kotlin.add(d)) {
-                    d
-                        .superTypeReferences
-                        .forEach {
-                            val superType = KtTypes.typeOf(it)
-                            supertypes(superType, kotlin, java)
-                        }
-                }
-            }
-            is PsiClass -> java += KtJava.supertypeNames(d)
-        }
     }
 
     /** For calls: functions, classes (constructors) and function-typed properties; otherwise anything but functions. */
@@ -367,60 +358,19 @@ object KtResolver {
         seen: MutableSet<PsiElement>,
         out: MutableList<PsiElement>,
     ) {
-        when (ty) {
-            is KtTy.Cls -> {
-                if (!seen.add(ty.decl)) return
-                when (val d = ty.decl) {
-                    is KtClass -> {
-                        out += declarationsIn(d.body, name, call)
-                        if (!call || isReferenced(place)) {
-                            out += d
-                                .primaryConstructorParameters
-                                .filter { it.isProperty && it.name == name }
-                        }
-                        if (out.isNotEmpty()) return
-                        // Generated members of data classes navigate to the class itself.
-                        if (call && d.hasModifier(T.kw("data")) && (name == "copy" || name.matches(COMPONENT_N))) {
-                            out += d
-                            return
-                        }
-                        val subst = KtTypes.substOf(ty)
-                        d
-                            .superTypeReferences
-                            .forEach {
-                                val superType = KtTypes.typeOf(it, subst)
-                                collectMembers(superType, name, call, place, seen, out)
-                            }
-                        if (out.isNotEmpty()) return
-                        // Implicit supertypes: enums extend java.lang.Enum (`ordinal`, `name`), everything extends Any.
-                        val implicit = if (d.isEnum) "java.lang.Enum" else "java.lang.Object"
-                        KtJava
-                            .findClass(place, QualifiedName(implicit))
-                            ?.let { out += KtJava.members(it, name, call) }
-                    }
-                    is KtObjectDeclaration -> {
-                        out += declarationsIn(d.body, name, call)
-                        if (out.isNotEmpty()) return
-                        d
-                            .superTypeReferences
-                            .forEach {
-                                val superType = KtTypes.typeOf(it)
-                                collectMembers(superType, name, call, place, seen, out)
-                            }
-                    }
-                    is PsiClass -> out += KtJava.members(d, name, call)
-                }
-            }
-            // only extensions: no class file declares the members of an array
-            is KtTy.Arr -> {}
-            is KtTy.Param -> {
-                if (!seen.add(ty.param)) return
-                val bound = (ty.param as? KtTypeParameter)?.boundTypeReference ?: return
-                val boundType = KtTypes.typeOf(bound)
-                collectMembers(boundType, name, call, place, seen, out)
-            }
-            KtTy.Unknown -> {}
-        }
+        val decl = ty.declaration ?: return
+        if (!seen.add(decl)) return
+        out += ownMembers(decl, name, call, place)
+        // IntelliJ already looked in the supertypes of a Java class
+        if (out.isNotEmpty() || decl is PsiClass) return
+        ty
+            .supertypes()
+            .forEach { collectMembers(it, name, call, place, seen, out) }
+        if (out.isNotEmpty() || decl is KtTypeParameter) return
+        // everything extends Any
+        KtJava
+            .findClass(place, QualifiedName("java.lang.Object"))
+            ?.let { out += KtJava.inheritedMembers(it, name, call) }
     }
 
     private fun companionMembers(
@@ -523,6 +473,27 @@ object KtResolver {
         return withoutOverridden(chosen)
     }
 
+    /** `String` for `fun String.f()` and `val String.f`, and for a call of `f: String.() -> Unit`. */
+    private fun extendedType(
+        decl: PsiElement,
+        call: Boolean,
+    ): PsiElement? {
+        val written = when (decl) {
+            is KtFunction -> return decl.receiverTypeReference
+            is KtParameter -> decl.typeReference
+            is KtProperty -> {
+                decl
+                    .receiverTypeReference
+                    ?.let { return it }
+                decl.typeReference
+            }
+            else -> null
+        }
+        if (!call) return null
+        val receiver = functionType(written)?.child(E.TYPE) as? KtElement
+        return receiver?.child(E.TYPE_REFERENCE)
+    }
+
     /** Extension functions/properties whose receiver is [ty] or one of its supertypes. */
     private fun extensions(
         ty: KtTy,
@@ -530,40 +501,82 @@ object KtResolver {
         call: Boolean,
         place: PsiElement,
     ): List<PsiElement> {
-        val kotlinSupers = HashSet<PsiElement>()
-        val javaSupers = HashSet<QualifiedName>()
-        supertypes(ty, kotlinSupers, javaSupers)
-        if (kotlinSupers.isEmpty() && javaSupers.isEmpty()) return emptyList()
-        val source = KtFiles
-            .topLevelNamed(place, name)
-            .filter { decl ->
-                val receiverRef = (decl as? KtFunction)?.receiverTypeReference
-                    ?: (decl as? KtProperty)?.receiverTypeReference
-                    ?: return@filter false
-                if (!accepts(decl, call)) return@filter false
-                when (val r = KtTypes.typeOf(receiverRef)) {
-                    is KtTy.Arr -> isArrayOf(ty, r)
-                    is KtTy.Cls -> r.decl in kotlinSupers || KtJava.qualifiedName(r.decl as? PsiClass) in javaSupers
-                    is KtTy.Param -> true // `fun <T> T.also()`
-                    KtTy.Unknown -> false
-                }
+        if (!ty.isKnown) return emptyList()
+        val value = TypeHierarchy(ty)
+        val file = place.containingFile as? KtFile
+        // `import a.go as run`: the declaration has another name
+        val imported = file
+            ?.let { imports(it).named[name] }
+            .orEmpty()
+        val near = listOfNotNull(file?.let { KtFiles.packageName(it) }) + starImports(place)
+
+        fun inSources(found: List<PsiElement>): List<PsiElement> {
+            return found.filter { decl ->
+                val receiverRef = extendedType(decl, call) ?: return@filter false
+                accepts(decl, call) && KtTypes.typeOf(receiverRef).fit(value).isCertain
             }
-        if (source.isNotEmpty()) return source
-        if (!call || javaSupers.isEmpty()) return emptyList()
+        }
+
         // Compiled stdlib/libraries: `CollectionsKt.map(Iterable, Function1)`.
-        val packages = KtJava.DEFAULT_PACKAGES + starImports(place)
-        return KtJava
-            .facadeFunctions(place, packages, name)
-            .filter { m ->
-                when (val first = (m as? PsiMethod)?.parameterList?.parameters?.firstOrNull()?.type) {
-                    is PsiArrayType -> isArrayOf(ty, KtTypes.fromPsiType(first, m))
-                    is PsiClassType -> KtJava.classOf(first, m).let {
-                        it is PsiTypeParameter || KtJava.qualifiedName(it) in javaSupers
-                    }
-                    // `fun Int.coerceAtLeast()`
-                    is PsiPrimitiveType -> first.boxedTypeName?.let(::QualifiedName) in javaSupers
-                    else -> false
+        fun inLibraries(
+            packages: List<PackageName>,
+            declared: String,
+        ): List<PsiElement> {
+            val found = if (call) {
+                KtJava.facadeFunctions(place, packages, declared)
+            } else {
+                KtJava.facadeProperties(place, packages, declared)
+            }
+            return found.filter { m ->
+                val receiver = (m as? PsiMethod)?.let { KtJava.extensionReceiver(it) } ?: return@filter false
+                KtTypes
+                    .parameterType(receiver.type, m)
+                    .fit(value)
+                    .isCertain
+            }
+        }
+        return extensionsAround(place, name, call)
+            .map { inSources(it) }
+            .firstOrNull { it.isNotEmpty() }
+            .orEmpty()
+            .ifEmpty { inSources(imported.flatMap { importedSources(place, it, call) }) }
+            .ifEmpty { imported.flatMap { inLibraries(listOf(it.owner), it.name) } }
+            .ifEmpty { inSources(near.flatMap { KtFiles.topLevelInPackage(place, it, name) }) }
+            .ifEmpty { inLibraries(
+                KtJava.DEFAULT_PACKAGES + starImports(place),
+                name,
+            ) }
+            // the code can miss an import
+            .ifEmpty { inSources(KtFiles.topLevelNamed(place, name)) }
+    }
+
+    /** What the blocks, the classes and the implicit receivers around [place] declare as [name], the nearest first. */
+    private fun extensionsAround(
+        place: PsiElement,
+        name: String,
+        call: Boolean,
+    ): Sequence<List<PsiElement>> {
+        return generateSequence(place) { it.parent }
+            .takeWhile { it !is PsiFile }
+            .flatMap { scope ->
+                if (scope.node.elementType == E.BLOCK) {
+                    return@flatMap sequenceOf(scope.children.filter { it is KtNamedDeclaration && it.name == name })
                 }
+                // of a function or of a lambda
+                val parameters = ((scope as? KtElement)?.child(E.VALUE_PARAMETER_LIST) as? KtElement)
+                    ?.childrenOf<KtParameter>()
+                    .orEmpty()
+                    .filter { it.name == name }
+                val self = KtTypes.receiverOf(scope) ?: return@flatMap sequenceOf(parameters)
+                val members = TypeHierarchy(self)
+                    .types
+                    .asSequence()
+                    .mapNotNull { it.declaration }
+                    .map { ownMembers(it, name, call, place) }
+                val companion = (scope as? KtClass)
+                    ?.let { companionMembers(it, name, call) }
+                    .orEmpty()
+                sequenceOf(parameters) + members + sequenceOf(companion)
             }
     }
 
@@ -603,7 +616,7 @@ object KtResolver {
         KtJava
             .findClass(place, fq)
             ?.let { return listOf(it) }
-        imports
+        return imports
             .star
             .flatMap { fq ->
                 KtJava
@@ -616,10 +629,14 @@ object KtResolver {
                         call,
                     )
             }
-            .filter { ok(it) || it is PsiMethod }
-            .takeIf { it.isNotEmpty() }
-            ?.let { return it }
-        return defaultImports(name, call, typeOnly, place)
+            .filter {
+                when {
+                    it !is PsiMethod -> ok(it)
+                    typeOnly -> false
+                    // without its receiver, the property of a library is only the same name
+                    else -> call || !isExtension(it)
+                }
+            }
     }
 
     /**
@@ -656,6 +673,46 @@ object KtResolver {
         return KtOverloads.byArgumentTypes(candidates, call)
     }
 
+    /** `() -> Unit` of `(() -> Unit)?` or of a type alias, not the one of `List<() -> Unit>`. */
+    private fun functionType(type: PsiElement?): KtElement? {
+        return when (type?.node?.elementType) {
+            E.FUNCTION_TYPE -> type as? KtElement
+            E.NULLABLE_TYPE,
+            E.TYPE_REFERENCE -> type.children.firstNotNullOfOrNull { functionType(it) }
+            E.USER_TYPE -> {
+                val name = type.children.lastOrNull() as? KtNameReferenceExpression
+                val alias = name
+                    ?.let { resolve(it) }
+                    ?.firstOrNull() as? KtTypeAlias
+                ALIAS_GUARD.run(
+                    null,
+                ) { functionType(alias?.typeReference) }
+            }
+            else -> null
+        }
+    }
+
+    private fun hasInvoke(
+        value: KtNamedDeclaration,
+        place: PsiElement,
+    ): Boolean {
+        // `class A(val invoke: A)` has no end
+        if (value.name == "invoke") return false
+        val type = KtTypes.valueType(value)
+        return typeMembers(type, "invoke", call = true, place).isNotEmpty()
+    }
+
+    /** The sources that the import of [path] names: of its package, or of its object. */
+    private fun importedSources(
+        place: PsiElement,
+        path: QualifiedName,
+        call: Boolean,
+    ): List<PsiElement> {
+        val members = kotlinClassNamespace(place, path.owner.asQualifiedName())
+            .flatMap { namespaceMember(it, path.name, place, call) }
+        return KtFiles.topLevelInPackage(place, path.owner, path.name) + members
+    }
+
     private fun imports(file: KtFile): Imports {
         return KtFiles.cached(
             file,
@@ -678,29 +735,39 @@ object KtResolver {
         }
     }
 
-    /** Whether an extension of the array [receiver] accepts [ty]: `IntArray` is not an `Array<Int>`. */
-    private fun isArrayOf(
-        ty: KtTy,
-        receiver: KtTy,
+    /** Whether `f()` can call [e]: a class has a constructor, and a value can hold a function or an `invoke`. */
+    private fun isCallable(
+        e: PsiElement,
+        place: PsiElement,
     ): Boolean {
-        if (ty !is KtTy.Arr || receiver !is KtTy.Arr || ty.isPrimitive != receiver.isPrimitive) return false
-        return when (val element = receiver.element) {
-            is KtTy.Arr -> isArrayOf(ty.element, element)
-            is KtTy.Cls -> {
-                val kotlinSupers = HashSet<PsiElement>()
-                val javaSupers = HashSet<QualifiedName>()
-                supertypes(ty.element, kotlinSupers, javaSupers)
-                element.decl in kotlinSupers || KtJava.qualifiedName(element.decl as? PsiClass) in javaSupers
+        return when (e) {
+            is KtClass,
+            is KtFunction,
+            is KtTypeAlias,
+            is PsiClass,
+            is PsiMethod -> true
+            is KtParameter -> functionType(e.typeReference) != null || hasInvoke(e, place)
+            is KtProperty -> {
+                functionType(e.typeReference) != null
+                    || e.initializer?.node?.elementType in FUNCTION_VALUES
+                    || hasInvoke(e, place)
             }
-            // the element of `Array<*>` is unknown
-            is KtTy.Param,
-            KtTy.Unknown -> true
+            else -> false
         }
     }
 
     /** `f` in `f(x)`. */
     private fun isCallee(ref: PsiElement): Boolean {
         return ref.parent?.node?.elementType == E.CALL_EXPRESSION && ref.parent.firstChild == ref
+    }
+
+    private fun isExtension(e: PsiElement): Boolean {
+        return when (e) {
+            is KtFunction -> e.receiverTypeReference != null
+            is KtProperty -> e.receiverTypeReference != null
+            is PsiMethod -> KtJava.extensionReceiver(e) != null
+            else -> false
+        }
     }
 
     private fun isPackage(
@@ -837,6 +904,42 @@ object KtResolver {
         }
     }
 
+    /** The members that the class or the object [decl] declares, or that the compiler makes for it. */
+    private fun ownMembers(
+        decl: PsiElement,
+        name: String,
+        call: Boolean,
+        place: PsiElement,
+    ): List<PsiElement> {
+        return when (decl) {
+            is KtClass -> {
+                val declared = declarationsIn(decl.body, name, call)
+                val properties = decl
+                    .primaryConstructorParameters
+                    .filter { it.isProperty && it.name == name }
+                    .filter { !call || isReferenced(place) || (declared.isEmpty() && isCallable(it, place)) }
+                // Generated members of data classes navigate to the class itself.
+                val isGenerated = call
+                    && decl.hasModifier(T.kw("data"))
+                    && (name == "copy" || name.matches(COMPONENT_N))
+                (declared + properties)
+                    .ifEmpty { listOfNotNull(decl.takeIf { isGenerated }) }
+            }
+            is KtObjectDeclaration -> declarationsIn(decl.body, name, call)
+            // what its class gives is not known
+            is PsiTypeParameter -> emptyList()
+            is PsiClass -> {
+                // `(x as java.lang.Object).notify()`
+                if (KtJava.isObject(decl)) {
+                    KtJava.members(decl, name, call)
+                } else {
+                    KtJava.inheritedMembers(decl, name, call)
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
     /** `a.b.c` of an import/package path, up to and including [ref]. */
     private fun pathPrefix(
         directive: KtElement,
@@ -906,7 +1009,7 @@ object KtResolver {
         return cls
             .superTypeReferences
             .flatMap { ref ->
-                when (val d = (KtTypes.typeOf(ref) as? KtTy.Cls)?.decl) {
+                when (val d = KtTypes.typeOf(ref).declaration) {
                     is KtClass -> nested(d.body, name)
                     is PsiClass -> {
                         val inner = d.findInnerClassByName(name, true)

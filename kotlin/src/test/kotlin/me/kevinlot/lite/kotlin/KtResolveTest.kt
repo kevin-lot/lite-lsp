@@ -1,11 +1,16 @@
 package me.kevinlot.lite.kotlin
 
+import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiPolyVariantReference
+import com.intellij.psi.impl.compiled.ClsFileImpl
+import com.intellij.psi.impl.java.stubs.PsiMethodStub
+import com.intellij.psi.impl.java.stubs.PsiParameterStub
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PsiTestUtil
 import com.intellij.testFramework.fixtures.LightJavaCodeInsightFixtureTestCase
@@ -31,6 +36,26 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         }
 
     @Test
+    fun `a list of functions does not win over a function of the library`() {
+        if (!attachStdlib()) return
+        java(
+            "fun f(xs: List<Int>, first: List<() -> Unit>) = xs.apply { <ref>first() }",
+            "first",
+        )
+    }
+
+    @Test
+    fun `a nullable function wins over a function of the library`() {
+        if (!attachStdlib()) return
+        one("fun f(xs: List<Int>, <def>first: (() -> Unit)?) = xs.apply { <ref>first() }")
+    }
+
+    @Test
+    fun `alias of itself is not a function`() {
+        one("typealias H = H\nfun <def>h() = 1\nclass A(val h: H) { fun f() = <ref>h() }")
+    }
+
+    @Test
     fun `apply receiver`() {
         one("class A { var <def>p = 1 } fun f() = A().apply { <ref>p = 2 }")
     }
@@ -52,6 +77,72 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             "class E : p.Node()\n"
             + "fun f(e: E) = e.children.flatMap { it.children.filterIsInstance<B>() }.first().<ref>q",
         )
+    }
+
+    @Test
+    fun `call of a function of the file for a value that holds none`() {
+        one("fun <def>size() = 1\nclass A(val size: Int) { fun f() = <ref>size() }")
+    }
+
+    @Test
+    fun `call of a function that the constructor of the receiver takes`() {
+        one("class A(val <def>h: () -> Int)\nfun f(a: A) = a.<ref>h()")
+    }
+
+    @Test
+    fun `call of a function that the constructor takes`() {
+        one("class A(val <def>h: () -> Int) { fun f() = <ref>h() }")
+    }
+
+    @Test
+    fun `call of a function whose type is an alias`() {
+        one("typealias H = () -> Int\nclass A(val <def>h: H)\nfun f(a: A) = a.<ref>h()")
+    }
+
+    @Test
+    fun `call of a library function named as a value around`() {
+        if (!attachStdlib()) return
+        listOf(
+            "fun f(xs: List<Int>) { val count = 1; xs.apply { <ref>count() } }",
+            "class A { val count = 1; fun f(xs: List<Int>) = xs.apply { <ref>count() } }",
+            "val count = 1\nfun f(xs: List<Int>) = xs.apply { <ref>count() }",
+        ).forEachIndexed { i, code ->
+            val targets = resolve.targets(TestFile(
+                "p$i/main.kt",
+                "package p$i\n$code",
+            ))
+            assertTrue(
+                "$code: $targets",
+                targets.isNotEmpty() && targets.all { it is PsiMethod },
+            )
+        }
+    }
+
+    @Test
+    fun `call of a library function named as an extension on another type`() {
+        if (!attachStdlib()) return
+        listOf(
+            "fun String.first() = 1\n",
+            "import kotlin.collections.*\n",
+            "import kotlin.collections.first\n",
+        ).forEachIndexed { i, header ->
+            val targets = resolve.targets(TestFile(
+                "p$i/main.kt",
+                "package p$i\n${header}fun f(xs: List<Int>) = xs.apply { <ref>first() }",
+            ))
+            assertEquals(
+                header,
+                setOf("Iterable", "List"),
+                targets
+                    .map { ((it as? PsiMethod)?.parameterList?.parameters?.first()?.type as? PsiClassType)?.className }
+                    .toSet(),
+            )
+        }
+    }
+
+    @Test
+    fun `call of a value that has an invoke`() {
+        one("class B { operator fun invoke() = 1 }\nclass A(val <def>b: B) { fun f() = <ref>b() }")
     }
 
     @Test
@@ -85,6 +176,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `companion member`() {
         one("class A { companion object { fun <def>create() = A() } } fun f() = A.<ref>create()")
+    }
+
+    @Test
+    fun `compiled extension on an array with no known element`() {
+        if (attachStdlib()) java(
+            "fun f() = arrayOf(nope()).<ref>first()",
+            "first",
+        )
     }
 
     @Test
@@ -294,8 +393,95 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `explicit java object keeps its monitor methods`() {
+        java(
+            "fun f(x: Any) = (x as java.lang.Object).<ref>notify()",
+            "java.lang.Object.notify",
+        )
+    }
+
+    @Test
+    fun `extension declared in a block`() {
+        one("fun f(s: String) { fun String.<def>x() = 1; s.<ref>x() }")
+    }
+
+    @Test
+    fun `extension declared in a supertype`() {
+        one("open class B { fun String.<def>x() = 1 }\nclass A : B() { fun x() = 2\nfun f(s: String) = s.<ref>x() }")
+    }
+
+    @Test
+    fun `extension declared in the class`() {
+        one("class A { fun String.<def>x() = 1\nfun f(s: String) = s.<ref>x() }")
+    }
+
+    @Test
+    fun `extension declared in the companion object`() {
+        one("class A { companion object { fun String.<def>x() = 1 }\nfun f(s: String) = s.<ref>x() }")
+    }
+
+    @Test
+    fun `extension declared in the implicit receiver`() {
+        one("class A { fun String.<def>x() = 1 }\nfun f(a: A, s: String) = with(a) { s.<ref>x() }")
+    }
+
+    @Test
     fun `extension function`() {
         one("class A fun A.<def>ext() {} fun f(a: A) = a.<ref>ext()")
+    }
+
+    @Test
+    fun `extension imported from an object`() {
+        check(
+            TestFile(
+                "a/a.kt",
+                "package a\nobject O { fun String.<def>go() = 1 }",
+            ),
+            TestFile(
+                "b/main.kt",
+                "package b\nimport a.O.go\nfun f(s: String) = s.<ref>go()",
+            ),
+        )
+    }
+
+    @Test
+    fun `extension of a class that the code is not in`() {
+        val targets = resolve.targets(TestFile(
+            "main.kt",
+            "class A { fun String.x() = 1 }\nfun f(s: String) = s.<ref>x()",
+        ))
+        assertEmpty(targets)
+    }
+
+    @Test
+    fun `extension of a library imported by its name`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.exists\nfun f(p: java.nio.file.Path) = p.<ref>exists()",
+            "exists",
+        )
+    }
+
+    @Test
+    fun `extension of a library imported with another name`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.exists as there\nfun f(p: java.nio.file.Path) = p.<ref>there()",
+            "exists",
+        )
+    }
+
+    @Test
+    fun `extension of a library that the file imports wins over another one of the project`() {
+        if (!attachStdlib()) return
+        myFixture.addFileToProject(
+            "other/o.kt",
+            "package other\nfun java.nio.file.Path.exists() = 1",
+        )
+        java(
+            "import kotlin.io.path.exists\nfun f(p: java.nio.file.Path) = p.<ref>exists()",
+            "exists",
+        )
     }
 
     @Test
@@ -315,6 +501,48 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `extension of another file imported with another name`() {
+        check(
+            TestFile(
+                "src/a.kt",
+                "package a\nclass B\nfun B.<def>go() {}",
+            ),
+            TestFile(
+                "src/main.kt",
+                "import a.B\nimport a.go as run\nfun f(b: B) = b.<ref>run()",
+            ),
+        )
+    }
+
+    @Test
+    fun `extension of the package wins over another one of the project`() {
+        myFixture.addFileToProject(
+            "other/o.kt",
+            "package other\nfun String.go() = 1",
+        )
+        check(
+            TestFile(
+                "a/a.kt",
+                "package a\nfun String.<def>go() = 1",
+            ),
+            TestFile(
+                "a/main.kt",
+                "package a\nfun f(s: String) = s.<ref>go()",
+            ),
+        )
+    }
+
+    @Test
+    fun `extension on a value of a type parameter`() {
+        one("open class B\nfun B.<def>go() {}\nfun <T : B> f(x: T) = x.<ref>go()")
+    }
+
+    @Test
+    fun `extension on a value with no known type`() {
+        if (attachStdlib()) unresolved("fun f(xs: java.util.ArrayList<*>) = xs.get(0).<ref>apply { }")
+    }
+
+    @Test
     fun `extension on an array`() {
         one("class B\nfun Array<B>.<def>go() {}\nfun Array<String>.go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
     }
@@ -325,13 +553,55 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `extension on any enum for an enum class`() {
+        one("enum class A { B }\nfun Enum<*>.<def>go() {}\nfun f(a: A) = a.<ref>go()")
+    }
+
+    @Test
     fun `extension on any type for an array`() {
         one("class B\nfun Any.<def>go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
     }
 
     @Test
+    fun `extension on any type for an object`() {
+        one("object A\nfun Any.<def>go() {}\nfun f() = A.<ref>go()")
+    }
+
+    @Test
     fun `extension on supertype`() {
         one("open class B class A : B() fun B.<def>ext() {} fun f(a: A) = a.<ref>ext()")
+    }
+
+    @Test
+    fun `extension property declared in the class`() {
+        one("class A { val String.<def>x get() = 1\nfun f(s: String) = s.<ref>x }")
+    }
+
+    @Test
+    fun `extension property of a library`() {
+        if (!attachStdlib()) return
+        java(
+            "fun f(xs: List<Int>) = xs.<ref>indices",
+            "getIndices",
+        )
+    }
+
+    @Test
+    fun `extension property of a library gives its type`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.name\nfun f(p: java.nio.file.Path) = p.name.<ref>length",
+            "length",
+        )
+    }
+
+    @Test
+    fun `extension property of a library imported by its name`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.name\nfun f(p: java.nio.file.Path) = p.<ref>name",
+            "getName",
+        )
     }
 
     @Test
@@ -416,6 +686,48 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `function in a value named as an extension of the library`() {
+        if (!attachStdlib()) return
+        only("fun f(x: Int, <def>run: () -> Unit) { x.apply { <ref>run() } }")
+    }
+
+    @Test
+    fun `function in a variable named as an extension of the library`() {
+        if (!attachStdlib()) return
+        only("fun f(x: Int) { val <def>run = { 1 }; x.apply { <ref>run() } }")
+    }
+
+    @Test
+    fun `function of the file named as a method of the java object`() {
+        onlyInEach(
+            "fun <def>notify(a: Int) {}",
+            "class A { fun f() = <ref>notify(1) }",
+            "object A { fun f() = <ref>notify(1) }",
+            "class A : java.util.ArrayList<Int>() { fun f() = <ref>notify(1) }",
+            "enum class A { B; fun f() = <ref>notify(1) }",
+        )
+    }
+
+    @Test
+    fun `function of the file named as an extension of the library`() {
+        if (attachStdlib()) onlyInEach(
+            "fun <def>run(a: Int) {}",
+            "class A { fun f() = <ref>run(1) }",
+            "object A { fun f() = <ref>run(1) }",
+        )
+    }
+
+    @Test
+    fun `function of the file named as one of the library in a class`() {
+        if (attachStdlib()) only("fun <def>listOf(a: Int) {}\nclass A { fun f() = <ref>listOf(1) }")
+    }
+
+    @Test
+    fun `function of the file named as one of the library in an object`() {
+        if (attachStdlib()) only("fun <def>listOf(a: Int) {}\nobject A { fun f() = <ref>listOf(1) }")
+    }
+
+    @Test
     fun `generic member substitution`() {
         one("class Box<T>(val value: T) class In { val <def>z = 1 } fun f(b: Box<In>) = b.value.<ref>z")
     }
@@ -488,6 +800,15 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
                 "src/app/Main.kt",
                 "package app\nimport j . <ref>Outer.Inner",
             ),
+        )
+    }
+
+    @Test
+    fun `import of an extension property of a library`() {
+        if (!attachStdlib()) return
+        java(
+            "import kotlin.io.path.<ref>name",
+            "getName",
         )
     }
 
@@ -741,6 +1062,14 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `member of any on an object`() {
+        java(
+            "object A\nfun f() = A.<ref>hashCode()",
+            "java.lang.Object.hashCode",
+        )
+    }
+
+    @Test
     fun `member of the type argument of a supertype`() {
         one(
             "class User { val <def>mail = 1 } open class Box<T>(val item: T) class UserBox : Box<User>(User()) fun "
@@ -865,6 +1194,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `overload accepts an enum class as an enum`() {
+        only("enum class A { B }\nfun <def>g(x: Enum<*>) {}\nfun g(x: String) {}\nfun f(a: A) = <ref>g(a)")
+    }
+
+    @Test
     fun `overload by argument type`() {
         only("fun g(a: String) {}\nfun <def>g(a: Int) {}\nfun f() = <ref>g(1)")
     }
@@ -872,6 +1206,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `overload by arity`() {
         one("fun g(a: Int) {} fun <def>g(a: Int, b: Int) {} fun f() = <ref>g(1, 2)")
+    }
+
+    @Test
+    fun `overload by array element type`() {
+        only("class A\nclass B\nfun g(x: Array<A>) {}\nfun <def>g(x: Array<B>) {}\nfun f(xs: Array<B>) = <ref>g(xs)")
     }
 
     @Test
@@ -945,6 +1284,21 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `parameter of a lambda that extends the receiver`() {
+        one("fun f(s: String) = { <def>h: String.() -> Int -> s.<ref>h() }")
+    }
+
+    @Test
+    fun `parameter that extends another type`() {
+        one("class B\nfun String.<def>h() = 1\nfun f(s: String, h: B.() -> Int) = s.<ref>h()")
+    }
+
+    @Test
+    fun `parameter that extends the receiver`() {
+        one("fun f(s: String, <def>h: String.() -> Int) = s.<ref>h()")
+    }
+
+    @Test
     fun `project of a source set that is a content root`() {
         val main = "fun f() = shout()"
         myFixture.addFileToProject("w/settings.gradle.kts", "")
@@ -972,6 +1326,36 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
         } finally {
             roots.forEach { PsiTestUtil.removeContentEntry(module, it) }
         }
+    }
+
+    @Test
+    fun `property that extends the receiver`() {
+        one("class A { val <def>h: (String.() -> Int)? = null\nfun f(s: String) = s.<ref>h() }")
+    }
+
+    /** The IDE reads the class files with Java when the Kotlin plugin is disabled, and the tests have this plugin. */
+    @Test
+    fun `receiver of a compiled extension read as java`() {
+        if (!attachStdlib()) return
+        val jar = GradleProjects
+            .jarsFor(null)
+            .first { it.name.startsWith("kotlin-stdlib-2") }
+        val file = JarFileSystem
+            .getInstance()
+            .refreshAndFindFileByPath("${jar.path}!/kotlin/StandardKt__StandardKt.class")
+            ?: error("no class file in $jar")
+        val names = ClsFileImpl
+            .buildFileStub(file, file.contentsToByteArray())
+            ?.childrenStubs
+            .orEmpty()
+            .flatMap { it.childrenStubs }
+            .filterIsInstance<PsiMethodStub>()
+            .filter { it.name == "run" }
+            .flatMap { it.childrenStubs }
+            .flatMap { it.childrenStubs }
+            .filterIsInstance<PsiParameterStub>()
+            .map { it.name }
+        assertContainsElements(names, "\$this\$run", "block")
     }
 
     @Test
@@ -1442,6 +1826,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     }
 
     @Test
+    fun `this in the getter of an extension property`() {
+        one("class A { val b = 1 }\nval A.<def>c get() = 1\nval A.d get() = this.<ref>c")
+    }
+
+    @Test
     fun `this outside a class`() {
         unresolved("val x = this.<ref>y")
     }
@@ -1499,6 +1888,23 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `value of fold on a result with named arguments`() {
         withStdlib("fun f(r: Result<B>) = r.fold(onFailure = { 1 }, onSuccess = { it.<ref>q })")
+    }
+
+    @Test
+    fun `value of the file wins over an extension property of a library`() {
+        if (!attachStdlib()) return
+        one("val <def>indices = 1\nfun f(xs: List<Int>) = xs.apply { <ref>indices }")
+    }
+
+    @Test
+    fun `wildcard of a java method`() {
+        myFixture.addClass(
+            "package p; public class Holder { public java.util.List<? extends String> getItems() { return null; } }",
+        )
+        java(
+            "fun f(h: p.Holder) { for (x in h.items) x.<ref>length }",
+            "java.lang.String.length",
+        )
     }
 
     private fun addNode() {
@@ -1561,6 +1967,19 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     /** Like [one], and the reference has no other target. */
     private fun only(code: String) {
         MarkedResolve(myFixture, single = true).check(TestFile("src/main.kt", code))
+    }
+
+    /** Like [only], for [declaration] with each one of [uses] in a file of its own. */
+    private fun onlyInEach(
+        declaration: String,
+        vararg uses: String,
+    ) {
+        uses.forEachIndexed { i, use ->
+            MarkedResolve(myFixture, single = true).check(TestFile(
+                "src/main$i.kt",
+                "$declaration\n$use",
+            ))
+        }
     }
 
     private fun unresolved(code: String) {

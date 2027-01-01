@@ -22,7 +22,6 @@ import me.kevinlot.lite.kotlin.psi.KtNames
 import me.kevinlot.lite.kotlin.psi.KtObjectDeclaration
 import me.kevinlot.lite.kotlin.psi.KtParameter
 import me.kevinlot.lite.kotlin.psi.KtProperty
-import me.kevinlot.lite.kotlin.types.KtTy
 import me.kevinlot.lite.kotlin.types.KtTypes
 
 class KtImplementationSearcher : LiteImplementationSearcher(
@@ -194,6 +193,6 @@ object KtInheritance : LiteHierarchy {
     }
 
     private fun supertypes(type: PsiElement): List<PsiElement> {
-        return superTypeReferences(type).mapNotNull { (KtTypes.typeOf(it) as? KtTy.Cls)?.decl }
+        return superTypeReferences(type).mapNotNull { KtTypes.typeOf(it).declaration }
     }
 }

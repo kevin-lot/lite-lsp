@@ -11,6 +11,7 @@ import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
 import com.intellij.psi.PsiModifier
 import com.intellij.psi.PsiNamedElement
+import com.intellij.psi.PsiParameter
 import com.intellij.psi.search.GlobalSearchScope
 import com.intellij.psi.util.InheritanceUtil
 import com.intellij.psi.util.PsiTreeUtil
@@ -20,6 +21,8 @@ import me.kevinlot.lite.kotlin.psi.KtNames
 
 /** Bridge to Java PSI: JDK, project Java sources and library jars. */
 object KtJava {
+    private val ANY_MEMBERS = setOf("equals", "hashCode", "toString")
+
     /** Kotlin built-in types that the JVM represents with a Java class. */
     private val BUILTINS = mapOf(
         "Int" to "java.lang.Integer",
@@ -176,6 +179,16 @@ object KtJava {
             .findJarClass(QualifiedName(name))
     }
 
+    /** The receiver of a function that Kotlin compiled from `fun T.f()`: `$this$f`, and `$receiver` in old jars. */
+    fun extensionReceiver(method: PsiMethod): PsiParameter? {
+        return method
+            .parameterList
+            .parameters
+            .firstOrNull()
+            ?.takeIf { method.hasModifierProperty(PsiModifier.STATIC) }
+            ?.takeIf { it.name.startsWith("\$this") || it.name == "\$receiver" }
+    }
+
     /** Static functions named [name] compiled from Kotlin top-level declarations of [packages]. */
     fun facadeFunctions(
         e: PsiElement,
@@ -185,6 +198,17 @@ object KtJava {
         val classpath = KtClasspath.of(e.project)
         val scope = scope(e)
         return packages.flatMap { classpath.facadeFunctions(it, scope)[name].orEmpty() }
+    }
+
+    /** The getters of the top-level properties [name] of [packages]: `getIndices` for `val List<*>.indices`. */
+    fun facadeProperties(
+        e: PsiElement,
+        packages: Collection<PackageName>,
+        name: String,
+    ): List<PsiMember> {
+        return facadeFunctions(e, packages, KtNames.getterOf(name)).filter {
+            it is PsiMethod && it.parameterList.parametersCount == listOfNotNull(extensionReceiver(it)).size
+        }
     }
 
     fun findClass(
@@ -209,6 +233,19 @@ object KtJava {
                     .getInstance(e.project)
                     .findDirectory(it)
             }
+    }
+
+    /** [members], without what Kotlin does not show of `java.lang.Object`: `notify`, `wait`, `clone`. */
+    fun inheritedMembers(
+        cls: PsiClass,
+        name: String,
+        call: Boolean,
+    ): List<PsiElement> {
+        return members(cls, name, call).filter { name in ANY_MEMBERS || !isObject((it as? PsiMember)?.containingClass) }
+    }
+
+    fun isObject(cls: PsiClass?): Boolean {
+        return cls?.qualifiedName == "java.lang.Object"
     }
 
     /**
@@ -268,22 +305,6 @@ object KtJava {
             ?.let { javaMembers(it, name, call = true) + javaMembers(it, name, call = false) }
             .orEmpty()
         return (methods + listOfNotNull(field) + listOfNotNull(nested) + companion).distinct()
-    }
-
-    /** Qualified names of [cls] and all its supertypes (for extension receiver matching). */
-    fun supertypeNames(cls: PsiClass): Set<QualifiedName> {
-        val out = LinkedHashSet<QualifiedName>()
-
-        fun walk(c: PsiClass) {
-            val q = qualifiedName(c) ?: return
-            if (!out.add(q)) return
-            c
-                .supers
-                .forEach { walk(it) }
-            jarSupers(c).forEach { walk(it) }
-        }
-        walk(cls)
-        return out
     }
 
     /**
