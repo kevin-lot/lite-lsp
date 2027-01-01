@@ -106,8 +106,10 @@ object KtResolver {
 
         // `run` of the file wins over the one that the library has for the `this` around, a value `run` does not
         fun orLibrary(found: List<PsiElement>): List<PsiElement> {
-            if (libraryExtensions.isEmpty() || found.any(::isFunction)) return found
-            return libraryExtensions
+            if (libraryExtensions.isEmpty()) return found
+            return found
+                .filter(::isCallable)
+                .ifEmpty { libraryExtensions }
         }
         while (cur != null) {
             val found: List<PsiElement> = when {
@@ -360,10 +362,9 @@ object KtResolver {
             .supertypes()
             .forEach { collectMembers(it, name, call, place, seen, out) }
         if (out.isNotEmpty() || decl is KtTypeParameter) return
-        // Implicit supertypes: enums extend java.lang.Enum (`ordinal`, `name`), everything extends Any.
-        val implicit = if ((decl as? KtClass)?.isEnum == true) "java.lang.Enum" else "java.lang.Object"
+        // everything extends Any
         KtJava
-            .findClass(place, QualifiedName(implicit))
+            .findClass(place, QualifiedName("java.lang.Object"))
             ?.let { out += KtJava.inheritedMembers(it, name, call) }
     }
 
@@ -547,7 +548,7 @@ object KtResolver {
                         call,
                     )
             }
-            .filter { ok(it) || it is PsiMethod }
+            .filter { ok(it) || (it is PsiMethod && !typeOnly) }
     }
 
     /**
@@ -606,25 +607,28 @@ object KtResolver {
         }
     }
 
-    /** `f` in `f(x)`. */
-    private fun isCallee(ref: PsiElement): Boolean {
-        return ref.parent?.node?.elementType == E.CALL_EXPRESSION && ref.parent.firstChild == ref
-    }
-
-    /** A class counts: its name calls its constructor. A value counts when it holds a function. */
-    private fun isFunction(e: PsiElement): Boolean {
+    /**
+     * Whether `f()` can call [e]: a class has a constructor, and a value can hold a function. Not an extension: the one
+     * that accepts the `this` around is already found.
+     */
+    private fun isCallable(e: PsiElement): Boolean {
         return when (e) {
             is KtClass,
-            is KtFunction,
             is KtTypeAlias,
-            is PsiClass,
-            is PsiMethod -> true
+            is PsiClass -> true
+            is KtFunction -> e.receiverTypeReference == null
+            is PsiMethod -> KtJava.extensionReceiver(e) == null
             is KtParameter -> isFunctionType(e.typeReference)
             is KtProperty -> {
                 isFunctionType(e.typeReference) || e.initializer?.node?.elementType in FUNCTION_VALUES
             }
             else -> false
         }
+    }
+
+    /** `f` in `f(x)`. */
+    private fun isCallee(ref: PsiElement): Boolean {
+        return ref.parent?.node?.elementType == E.CALL_EXPRESSION && ref.parent.firstChild == ref
     }
 
     private fun isFunctionType(type: KtElement?): Boolean {

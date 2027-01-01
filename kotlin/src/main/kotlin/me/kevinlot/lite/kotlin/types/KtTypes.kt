@@ -260,8 +260,7 @@ object KtTypes {
         return KtTy.Cls(owner)
             .supertypes()
             .ifEmpty {
-                val name = if ((owner as? KtClass)?.isEnum == true) "java.lang.Enum" else "java.lang.Object"
-                val implicit = KtJava.findClass(e, QualifiedName(name))
+                val implicit = KtJava.findClass(e, QualifiedName("java.lang.Object"))
                 listOfNotNull(implicit?.let { KtTy.Cls(it) })
             }
     }

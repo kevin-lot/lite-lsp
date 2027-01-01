@@ -4,6 +4,7 @@ import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiTypeParameter
 import me.kevinlot.lite.core.LiteType
+import me.kevinlot.lite.core.QualifiedName
 import me.kevinlot.lite.core.TypeBindings
 import me.kevinlot.lite.core.TypeHierarchy
 import me.kevinlot.lite.kotlin.psi.KtClass
@@ -142,11 +143,24 @@ sealed class KtTy : LiteType<KtTy> {
 
         override fun supertypes(): List<KtTy> {
             return when (decl) {
-                is KtClass -> decl.superTypeReferences.map { KtTypes.typeOf(it, bindings) }
+                is KtClass -> {
+                    val written = decl
+                        .superTypeReferences
+                        .map { KtTypes.typeOf(it, bindings) }
+                    listOfNotNull(enumOf(decl)) + written
+                }
                 is KtObjectDeclaration -> decl.superTypeReferences.map { KtTypes.typeOf(it) }
                 is PsiClass -> decl.superTypes.map { KtTypes.fromPsiType(it, decl, bindings) }
                 else -> emptyList()
             }
+        }
+
+        /** An enum class does not write that it is an `Enum<E>`: `ordinal`, `name`. */
+        private fun enumOf(cls: KtClass): KtTy? {
+            if (!cls.isEnum) return null
+            return KtJava
+                .findClass(cls, QualifiedName("java.lang.Enum"))
+                ?.let { Cls(it, listOf(this)) }
         }
 
         /** Two scopes can give two objects for one Java class: the name decides. */

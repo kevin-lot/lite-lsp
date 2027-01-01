@@ -3,6 +3,7 @@ package me.kevinlot.lite.kotlin
 import com.intellij.openapi.vfs.JarFileSystem
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.psi.PsiClass
+import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiMember
 import com.intellij.psi.PsiMethod
@@ -73,6 +74,28 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
             assertTrue(
                 "$code: $targets",
                 targets.isNotEmpty() && targets.all { it is PsiMethod },
+            )
+        }
+    }
+
+    @Test
+    fun `call of a library function named as an extension on another type`() {
+        if (!attachStdlib()) return
+        listOf(
+            "fun String.first() = 1\n",
+            "import kotlin.collections.*\n",
+            "import kotlin.collections.first\n",
+        ).forEachIndexed { i, header ->
+            val targets = resolve.targets(TestFile(
+                "p$i/main.kt",
+                "package p$i\n${header}fun f(xs: List<Int>) = xs.apply { <ref>first() }",
+            ))
+            assertEquals(
+                header,
+                setOf("Iterable", "List"),
+                targets
+                    .map { ((it as? PsiMethod)?.parameterList?.parameters?.first()?.type as? PsiClassType)?.className }
+                    .toSet(),
             )
         }
     }
@@ -371,6 +394,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `extension on an array of any elements`() {
         one("class B\nfun Array<*>.<def>go() {}\nfun f(xs: Array<B>) = xs.<ref>go()")
+    }
+
+    @Test
+    fun `extension on any enum for an enum class`() {
+        one("enum class A { B }\nfun Enum<*>.<def>go() {}\nfun f(a: A) = a.<ref>go()")
     }
 
     @Test
@@ -966,6 +994,11 @@ class KtResolveTest : LightJavaCodeInsightFixtureTestCase() {
     @Test
     fun `overload accepts a subtype`() {
         only("open class A\nclass B : A()\nclass C\nfun <def>g(a: A) {}\nfun g(c: C) {}\nfun f(b: B) = <ref>g(b)")
+    }
+
+    @Test
+    fun `overload accepts an enum class as an enum`() {
+        only("enum class A { B }\nfun <def>g(x: Enum<*>) {}\nfun g(x: String) {}\nfun f(a: A) = <ref>g(a)")
     }
 
     @Test
