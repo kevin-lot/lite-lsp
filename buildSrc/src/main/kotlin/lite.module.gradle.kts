@@ -29,8 +29,8 @@ dependencies {
     // The first versions without a known vulnerability. Remove a line when the test framework of IntelliJ asks for a
     // later version.
     constraints {
-        "intellijPlatformTestDependencies"("io.opentelemetry:opentelemetry-api:1.67.0")
-        "intellijPlatformTestDependencies"("tools.jackson.core:jackson-databind:3.2.3")
+        "intellijPlatformTestDependencies"("io.opentelemetry:opentelemetry-api:1.69.1")
+        "intellijPlatformTestDependencies"("tools.jackson.core:jackson-databind:3.3.1")
     }
 }
 

@@ -74,11 +74,11 @@ dependencies {
     // The first versions without a known vulnerability. Remove a line when the UI tests of the Gradle plugin ask for a
     // later version.
     constraints {
-        "testUiImplementation"("at.yawk.lz4:lz4-java:1.11.4")
-        "testUiImplementation"("com.fasterxml.jackson.core:jackson-databind:2.22.3")
-        "testUiImplementation"("com.google.guava:guava:33.7.2-jre")
-        "testUiImplementation"("io.opentelemetry:opentelemetry-api:1.67.0")
-        "testUiImplementation"("tools.jackson.core:jackson-databind:3.2.3")
+        "testUiImplementation"("at.yawk.lz4:lz4-java:1.17.1")
+        "testUiImplementation"("com.fasterxml.jackson.core:jackson-databind:2.23.1")
+        "testUiImplementation"("com.google.guava:guava:33.8.0-jre")
+        "testUiImplementation"("io.opentelemetry:opentelemetry-api:1.69.1")
+        "testUiImplementation"("tools.jackson.core:jackson-databind:3.3.1")
     }
 }
 
