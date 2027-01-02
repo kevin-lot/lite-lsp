@@ -62,7 +62,7 @@ The tests create `.intellijPlatform/`: one sandbox IDE per module, 8 GB in all (
   (tokens), *parser* (the code that builds the tree), *PSI* (the classes of the tree's nodes).
 - Parsers, for every language (the formats are outside these rules: regex rules, no parser):
   - Each language has a lexer and a partial parser written for Lite, on `LiteLexer` and `LiteParser` of `core`. Import
-    no grammar and no parser (`design/decision/0004-parsers-written-for-lite.md`).
+    no grammar and no parser (`design/decision/0005-parsers-written-for-lite.md`).
   - Before the change of a parser, record what the old one gives on real files (`LITE_<X>_CORPUS`, `LITE_<X>_TARGETS`),
     then compare.
   - PSI: the tree's nodes are generic; only declarations (named elements, for

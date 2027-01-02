@@ -125,7 +125,7 @@ The larger modules (`kotlin`, `protobuf`, `python`, `qml`, `rust`, `typescript`)
   - `LiteChain`: the type of a long chain (`a.b().c()…`), read from its start, so that no recursion guard cuts it. Dart,
     Python, Rust, Scala and TypeScript use it.
   - The bases of the lexers and parsers written for Lite (`LiteLexer`, `LiteParser`): see
-    [0003](decision/0003-shared-base-of-the-hand-written-parsers.md). `LiteInterpolationLexer` reads the strings that
+    [0005](decision/0005-parsers-written-for-lite.md). `LiteInterpolationLexer` reads the strings that
     have code (`"$name ${expr}"`), for Groovy, Kotlin and Scala.
   - The rainbow brackets. Their colors are in `core/src/main/resources/colorSchemes/`.
   - The project boundaries and the build manifests, described above.
